@@ -1,0 +1,22 @@
+<header class="hdr"><div><h1>Mes Cours</h1><p>Gérez votre apprentissage</p></div><label class="search">⌕ <input [value]="search()" (input)="search.set($any($event.target).value)" placeholder="Rechercher un cours..."/></label><button class="ibtn" type="button">🔔</button></header>
+<main class="page">
+  <div class="toolbar">
+    <div class="tabs">@for(t of ['tous','en-cours','terminé']; track t){<button type="button" [class.active]="tab()===t" (click)="setTab(t)">{{t==='en-cours'?'En cours':t==='terminé'?'Terminés':'Tous les cours'}}</button>}</div>
+    <div class="view"><button type="button" [class.active]="view()==='grid'" (click)="view.set('grid')">▦</button><button type="button" [class.active]="view()==='list'" (click)="view.set('list')">☰</button></div>
+  </div>
+  <section>
+    <h2>Mes cours <span class="count">4</span></h2>
+    <div class="courses" [class.list]="view()==='list'">
+      @for(course of courses; track course.title) {@if(visible(course)){
+        <article class="course-card">
+          <div class="course-thumb" [style.background]="course.color"><span>{{course.emoji}}</span></div>
+          <div class="course-info"><span class="tag">{{course.category}}</span><h3>{{course.title}}</h3><p>Avec {{course.teacher}}</p><div class="progress"><span [style.width.%]="course.progress" [style.background]="course.color"></span></div><div class="meta"><span>{{course.lessons}} leçons</span><strong [style.color]="course.color">{{course.progress}}%</strong></div></div>
+          <button type="button" class="continue" (click)="chaptersOpen.set(!chaptersOpen())">{{course.status==='terminé'?'Revoir':'Continuer'}}</button>
+        </article>
+      }}
+    </div>
+  </section>
+  @if(chaptersOpen()){
+    <section class="chapters"><h2>Chapitres du cours</h2><ol><li>Introduction et objectifs <span>✓</span></li><li>Fondamentaux du design <span>✓</span></li><li>Wireframes et prototypes <span>En cours</span></li><li>Tests utilisateurs <span>À venir</span></li></ol></section>
+  }
+</main>

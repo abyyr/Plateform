@@ -1,0 +1,40 @@
+import { Role } from '../../core/models/user.model';
+export interface MenuItem { label: string; link: string; icon?: string; badge?: string; }
+export const MENU_CONFIG: Record<Role, MenuItem[]> = {
+  admin: [
+    { label: 'Tableau de bord', link: '/admin', icon:'grid' },
+    { label: 'Utilisateurs', link: '/admin/users', icon:'users', badge:'3 208' },
+    { label: 'Cours', link: '/admin/courses', icon:'book', badge:'47' },
+    { label: 'Revenus & Ventes', link: '/admin/revenue', icon:'revenue' },
+    { label: 'Inscriptions', link: '/admin/enrollments', icon:'users', badge:'12' },
+    { label: 'Quiz & Examens', link: '/admin/exams', icon:'quiz' },
+    { label: 'Modération Avis', link: '/admin/moderation', icon:'chat', badge:'8' },
+    { label: 'Badges & Certif.', link: '/admin/badges', icon:'badge' },
+    { label: 'Rapports', link: '/admin/reports', icon:'reports' },
+    { label: 'Configuration', link: '/admin/settings', icon:'settings' },
+    { label: 'Logs Système', link: '/admin/logs', icon:'pulse', badge:'2' },
+    { label: 'Sauvegardes', link: '/admin/backups', icon:'backup' },
+  ],
+  trainer: [
+    { label: 'Tableau de bord', link: '/trainer', icon:'grid' },
+    { label: 'Mes Cours', link: '/trainer/my-courses', icon:'book' },
+    { label: 'Créer un Cours', link: '/trainer/create-course', icon:'plus' },
+    { label: 'Mes Étudiants', link: '/trainer/students', icon:'users', badge:'128' },
+    { label: 'Planning & Lives', link: '/trainer/schedule', icon:'calendar' },
+    { label: 'Quiz & Examens', link: '/trainer/quiz', icon:'quiz' },
+    { label: 'Statistiques & Revenus', link: '/trainer/statistics', icon:'reports' },
+    { label: 'Forum & Messages', link: '/trainer/forum', icon:'chat', badge:'5' },
+    { label: 'Profil', link: '/trainer/profile', icon:'profile' },
+  ],
+  student: [
+    { label: 'Tableau de bord', link: '/student', icon:'grid' },
+    { label: 'Mes Cours', link: '/student/my-courses', icon:'book', badge:'4' },
+    { label: 'Ma Progression', link: '/student/progress', icon:'pulse' },
+    { label: 'Planning', link: '/student/schedule', icon:'calendar' },
+    { label: 'Forum & Messages', link: '/student/forum', icon:'chat', badge:'2' },
+    { label: 'Badges & Certif.', link: '/student/badges', icon:'badge' },
+    { label: 'Quiz & Examens', link: '/student/quiz', icon:'quiz' },
+    { label: 'Profil', link: '/student/profile', icon:'profile' },
+    { label: 'Paramètres', link: '/student/settings', icon:'settings' },
+  ],
+};

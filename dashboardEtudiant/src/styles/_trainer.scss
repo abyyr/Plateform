@@ -1,0 +1,46 @@
+.theme-trainer {
+  --trainer-v:#0D9488;
+  --trainer-vl:#2DD4BF;
+  --trainer-vxl:#CCFBF1;
+  --trainer-grad:linear-gradient(135deg,#0D9488,#0891B2);
+  --trainer-grad2:linear-gradient(135deg,#134E4A,#0D9488);
+  --trainer-bg:#F0FDFA;
+  --trainer-txt:#134E4A;
+  --trainer-muted:#6B7280;
+  --trainer-border:rgba(13,148,136,.12);
+  --trainer-shadow:0 2px 14px rgba(13,148,136,.10);
+  background:var(--trainer-bg);
+  color:var(--trainer-txt);
+}
+.theme-trainer .sidebar {
+  width:255px;
+  background:var(--trainer-grad2);
+  border-right:0;
+  box-shadow:4px 0 24px rgba(13,148,136,.25);
+}
+.theme-trainer .logo-icon { background:rgba(255,255,255,.15); border:1.5px solid rgba(255,255,255,.2); }
+.theme-trainer .logo-text { color:#fff; -webkit-text-fill-color:#fff; }
+.theme-trainer .nav-section-label { color:rgba(255,255,255,.45); }
+.theme-trainer .nav-item { color:rgba(255,255,255,.72); }
+.theme-trainer .nav-item:hover { background:rgba(255,255,255,.12); color:#fff; }
+.theme-trainer .nav-item.active { background:rgba(255,255,255,.20); color:#fff; border-left:3px solid #fff; }
+.theme-trainer .nav-badge { background:rgba(239,68,68,.85); color:#fff; }
+.theme-trainer .sidebar-xp { display:none; }
+.theme-trainer .sidebar-footer { border-top-color:rgba(255,255,255,.12); }
+.theme-trainer .user-card { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.10); }
+.theme-trainer .av-sm { background:linear-gradient(135deg,#0284C7,#38BDF8); }
+.theme-trainer .u-name { color:#fff; }
+.theme-trainer .u-role { color:rgba(255,255,255,.6); }
+.theme-trainer .main-wrapper { background:var(--trainer-bg); }
+.theme-trainer header.page-header,
+.theme-trainer .page-header { background:rgba(240,253,250,.93); border-bottom:1.5px solid var(--trainer-border); }
+.theme-trainer .page-header h1 { color:var(--trainer-txt); }
+.theme-trainer .page-header p { color:var(--trainer-muted); }
+.theme-trainer .card,
+.theme-trainer .stat-card { background:#fff; border:1.5px solid var(--trainer-border); box-shadow:var(--trainer-shadow); }
+.theme-trainer .btn-primary { background:var(--trainer-grad); color:#fff; }
+.theme-trainer .btn-outline { color:var(--trainer-v); border:1.5px solid var(--trainer-border); }
+.theme-trainer .btn-ghost { background:var(--trainer-vxl); color:var(--trainer-v); }
+.theme-trainer .tab-item.active { background:var(--trainer-grad); color:#fff; }
+.theme-trainer .data-table th { background:var(--trainer-bg); color:var(--trainer-muted); }
+.theme-trainer .data-table td { border-bottom:1px solid var(--trainer-border); color:var(--trainer-txt); }

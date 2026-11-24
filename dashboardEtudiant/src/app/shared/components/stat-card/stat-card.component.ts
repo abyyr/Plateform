@@ -1,0 +1,3 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+@Component({ selector:'app-stat-card', standalone:true, changeDetection:ChangeDetectionStrategy.OnPush, template:`<button type="button" (click)="selected.emit(value())"><strong>{{value()}}</strong><span>{{label()}}</span></button>`, styles:[`button{display:grid;gap:.25rem;width:100%;padding:1rem;text-align:left;border:1px solid #e5e7eb;border-radius:.75rem;background:white;cursor:pointer}strong{font-size:1.5rem}`] })
+export class StatCardComponent { readonly label=input.required<string>(); readonly value=input<string|number>(''); readonly selected=output<string|number>(); }

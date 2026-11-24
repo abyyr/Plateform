@@ -1,0 +1,16 @@
+<header class="hdr"><h1>Planning</h1><div class="view-switch">@for(v of ['Jour','Semaine','Mois'];track v){<button type="button" [class.active]="view()===v" (click)="setView(v)">{{v}}</button>}</div><button class="ibtn" type="button">🔔</button></header>
+<main class="page">
+  <div class="alert-bar"><span>⚠️</span><div><strong>Examen dans 2 jours</strong><p>Motion Design avec CSS · Mercredi 18 mars à 14h00</p></div><button type="button">Voir l’examen</button></div>
+  <div class="layout">
+    <section class="calendar card-shell">
+      <div class="cal-hdr"><h2>Mars 2026</h2><div><button type="button">‹</button><button type="button">›</button><button type="button" class="add">＋ Ajouter</button></div></div>
+      <div class="dow">@for(d of ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];track d){<span>{{d}}</span>}</div>
+      <div class="grid">@for(day of days;track day){<button type="button" [class.today]="day===16" [class.has]="events[day]" (click)="open(day)"><span>{{day}}</span>@if(events[day]){<em [class]="events[day].color">{{events[day].title}}</em>}</button>}</div>
+    </section>
+    <aside class="side">
+      <section class="card-shell"><h3>Prochaines séances</h3><div class="session"><b>10:30</b><div><strong>UX/UI Live</strong><small>Amphithéâtre · 90 min</small></div></div><div class="session"><b>14:00</b><div><strong>Examen Motion</strong><small>Salle virtuelle · 60 min</small></div></div></section>
+      <section class="card-shell stats"><div><span>📅</span><strong>8</strong><small>Sessions</small></div><div><span>🎓</span><strong>4</strong><small>Cours</small></div></section>
+    </aside>
+  </div>
+  @if(selected()){<div class="modal-bg" (click)="selected.set(null)"><div class="modal" (click)="$event.stopPropagation()"><button class="close" type="button" (click)="selected.set(null)">×</button><h3>{{selected().title}}</h3><p>{{selected().day}} mars 2026</p><button type="button" class="primary">Rejoindre la session</button></div></div>}
+</main>

@@ -1,0 +1,3 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core'; import { NgFor } from '@angular/common';
+@Component({ selector:'app-data-table', standalone:true, imports:[NgFor], changeDetection:ChangeDetectionStrategy.OnPush, template:`<table><thead><tr><th *ngFor="let column of columns()">{{column}}</th></tr></thead><tbody><tr *ngFor="let row of rows()"><td *ngFor="let column of columns()">{{row[column] ?? ''}}</td></tr></tbody></table>`, styles:[`table{width:100%;border-collapse:collapse;background:white}th,td{padding:.75rem;text-align:left;border-bottom:1px solid #e5e7eb}`] })
+export class DataTableComponent { readonly columns=input<string[]>([]); readonly rows=input<Record<string,unknown>[]>([]); }

@@ -1,0 +1,7 @@
+<header class="hdr"><div><h1>Ma Progression</h1><p>Votre évolution d’apprentissage</p></div><div class="tabs">@for(v of ['Semaine','Mois','Année'];track v){<button type="button" [class.active]="period()===v" (click)="setPeriod(v)">{{v}}</button>}</div></header>
+<main class="page">
+  <section class="xp-banner"><div><span>NIVEAU ACTUEL</span><h2>Explorateur UX</h2><p>Continuez pour atteindre le niveau 13</p><div class="xp-progress"><i></i></div><small>2450 / 3000 XP</small></div><div class="xp-ring"><strong>68%</strong><small>vers niveau 13</small></div></section>
+  <section class="stats">@for(s of stats;track s.label){<article><span>{{s.icon}}</span><strong>{{s.value}}</strong><small>{{s.label}}</small></article>}</section>
+  <div class="two"><section class="card"><h2>Activité hebdomadaire</h2><div class="bars">@for(v of bars;track $index){<div><i [style.height.%]="v"></i><span>{{[$index+18]}}</span></div>}</div></section><section class="card"><h2>Progression des cours</h2><div class="course-progress"><b>UX/UI Design</b><div><i style="width:68%"></i></div><strong>68%</strong></div><div class="course-progress"><b>Développement Web</b><div><i style="width:42%"></i></div><strong>42%</strong></div><div class="course-progress"><b>Motion CSS</b><div><i style="width:85%"></i></div><strong>85%</strong></div></section></div>
+  <section class="card"><h2>Série d’activité</h2><div class="streak">@for(d of streak;track $index){<span [class.done]="d==='✓'||d==='🔥'" [class.miss]="d==='✗'" [class.future]="d==='·'">{{d}}</span>}</div></section>
+</main>

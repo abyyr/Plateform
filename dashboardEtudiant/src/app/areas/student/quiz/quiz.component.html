@@ -1,0 +1,14 @@
+<header class="hdr"><h1>Quiz & Examens</h1><div class="tabs"><button type="button" class="active">Liste</button><button type="button">Mes résultats</button></div><button class="ibtn" type="button">🔔</button></header>
+<main class="page">
+  <section class="exam-alert"><span>📝</span><div><h2>Examen à venir : Fondamentaux UX/UI</h2><p>Mercredi 18 mars · 14h00 · 60 min</p></div><button type="button" (click)="start()">Préparer</button></section>
+  <section class="stats"><article><span>🧠</span><strong>12</strong><small>Quiz complétés</small></article><article><span>🎯</span><strong>82%</strong><small>Moyenne</small></article><article><span>⚡</span><strong>1 240</strong><small>XP gagnés</small></article></section>
+  <h2 class="section-title">Quiz disponibles</h2>
+  <div class="quiz-grid">@for(q of ['Contrastes & Accessibilité','Wireframing Figma','Principes UX','Prototypage'];track q){<article class="qcard"><span class="qtag">DÉBUTANT</span><div class="qico">🧠</div><h3>{{q}}</h3><p>UX/UI Design Fondamentaux</p><div class="qmeta"><span>5 questions</span><span>15 min</span></div><button type="button" (click)="start()">Commencer</button></article>}</div>
+</main>
+@if(playerOpen()){
+  <div class="overlay"><header><button type="button" (click)="close()">← Retour</button><h2>{{questions[current()].q}}</h2><strong>15:00</strong></header>
+    @if(!finished()){
+      <main class="player"><div class="dots">@for(q of questions;track $index){<i [class.current]="$index===current()" [class.done]="$index<current()"></i>}</div><section class="question"><small>Question {{current()+1}} sur {{questions.length}}</small><h2>{{questions[current()].q}}</h2><div class="options">@for(o of questions[current()].options;track o;let i=$index){<button type="button" [class.correct]="selected()!==null&&i===questions[current()].correct" [class.wrong]="selected()===i&&i!==questions[current()].correct" (click)="answer(i)"><b>{{['A','B','C','D'][i]}}</b><span>{{o}}</span></button>}</div>@if(selected()!==null){<p class="feedback">{{selected()===questions[current()].correct?'✓ Correct !':'✗ Incorrect.'}} {{questions[current()].explanation}}</p>}</section><footer><button type="button" [disabled]="current()===0" (click)="current.update(v=>v-1)">Précédent</button><button type="button" class="next" (click)="next()">{{current()===questions.length-1?'Terminer':'Suivant'}} →</button></footer></main>
+    }@else{<main class="result"><span>🎉</span><strong>{{score()}}%</strong><h2>Excellent travail, Amira !</h2><p>Tu maîtrises ce sujet !</p><button type="button" (click)="close()">Retour aux quiz</button></main>}
+  </div>
+}
