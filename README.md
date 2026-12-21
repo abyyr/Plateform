@@ -1,4 +1,4 @@
-# Plateforme e-learning EmoClass / DesignLMS
+# Plateforme e-learning EmoClass 
 
 Plateforme d'apprentissage en ligne avec sessions live (LiveKit) et analyse des expressions faciales des participants.
 
