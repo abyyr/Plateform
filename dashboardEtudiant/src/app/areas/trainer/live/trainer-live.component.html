@@ -1,0 +1,59 @@
+<header class="page-header"><div><h1>🎥 Sessions live</h1><p>Planifiez et animez vos visioconférences</p></div><div class="tab-bar">@for (t of tabs; track t.id) {<button type="button" [class.active]="tab()===t.id" (click)="setTab(t.id)">{{ t.label }}</button>}</div><button type="button" class="btn btn-primary" (click)="openCreate()">＋ Planifier une session</button></header>
+<main class="page-content">
+  <div class="filters"><label>Cours<select [value]="courseFilter()" (change)="setCourse($any($event.target).value)"><option value="">Tous mes cours</option>@for (c of courses(); track c.id) {<option [value]="c.id">{{ c.title }}</option>}</select></label></div>
+  @if (notice(); as n) { <div class="notice" [class.ok]="n.kind==='ok'" [class.err]="n.kind==='err'" [attr.role]="n.kind==='err' ? 'alert' : 'status'">{{ n.text }}</div> }
+  @if (service.loading()) { <p class="state" aria-busy="true">Chargement des sessions…</p> }
+  @else if (service.error()) { <div class="state"><p role="alert">{{ service.error() }}</p><button type="button" class="btn btn-outline" (click)="reload()">Réessayer</button></div> }
+  @else if (service.items().length === 0) { <div class="state"><p>Aucune session {{ tab() === 'scheduled' ? 'à venir' : tab() === 'live' ? 'en cours' : tab() === 'ended' ? 'terminée' : 'annulée' }}.</p>@if (tab()==='scheduled') {<button type="button" class="btn btn-primary" (click)="openCreate()">＋ Planifier une session</button>}</div> }
+  @else {
+    <div class="list">@for (s of service.items(); track s.id) {
+      <article class="card">
+        <div class="info"><span class="pill" [class.live]="s.status==='live'">{{ labels[s.status] }}</span><h3>{{ s.title }}</h3>
+          <p>{{ s.course.title }}</p>
+          <p class="muted">📅 {{ s.scheduledAt | date:'EEEE d MMMM y, HH:mm' }} · {{ s.durationMinutes }} min · jusqu'à {{ s.maxParticipants }} participants@if (s.status==='live') { · 👥 {{ s.participantCount }} en ligne}</p>
+          @if (s.description) { <p class="desc">{{ s.description }}</p> }</div>
+        <div class="actions">
+          @switch (s.status) {
+            @case ('scheduled') {
+              @if (isAsking(s.id,'start')) { <button type="button" class="btn btn-primary" [disabled]="busyId()===s.id" (click)="confirm(s)">Confirmer le lancement</button><button type="button" class="btn" (click)="pending.set(null)">Non</button> }
+              @else if (isAsking(s.id,'cancel')) { <button type="button" class="btn danger" [disabled]="busyId()===s.id" (click)="confirm(s)">Confirmer l'annulation</button><button type="button" class="btn" (click)="pending.set(null)">Non</button> }
+              @else { <button type="button" class="btn btn-primary" (click)="ask(s.id,'start')">▶ Lancer</button><button type="button" class="btn" (click)="openEdit(s)">✏️ Modifier</button><button type="button" class="btn" (click)="ask(s.id,'cancel')">Annuler</button> }
+            }
+            @case ('live') {
+              @if (isAsking(s.id,'end')) { <button type="button" class="btn danger" [disabled]="busyId()===s.id" (click)="confirm(s)">Confirmer : terminer pour tous</button><button type="button" class="btn" (click)="pending.set(null)">Non</button> }
+              @else { <a class="btn btn-primary" [routerLink]="['/live', s.id]">Rejoindre</a><button type="button" class="btn" (click)="participantsFor.set(s)">Présence</button><button type="button" class="btn" (click)="ask(s.id,'end')">Terminer</button> }
+            }
+            @default { @if (s.status==='ended') { <button type="button" class="btn" (click)="participantsFor.set(s)">Présence & export</button>@if (s.recordingEnabled && s.recordingUrl) {<a class="btn" [href]="s.recordingUrl" target="_blank" rel="noopener noreferrer">Enregistrement</a>} } }
+          }
+        </div>
+      </article>}
+    </div>
+    <div class="pager"><button type="button" [disabled]="page()<=1" (click)="goToPage(page()-1)">←</button><span>Page {{ page() }} / {{ service.totalPages() || 1 }} · {{ service.total() }} session(s)</span><button type="button" [disabled]="page()>=service.totalPages()" (click)="goToPage(page()+1)">→</button></div>
+  }
+</main>
+
+@if (draft(); as d) {
+  <div class="modal-bg" (click)="closeDraft()">
+    <div class="modal-inner" role="dialog" aria-modal="true" aria-labelledby="draft-title" (click)="$event.stopPropagation()">
+      <button type="button" class="close" aria-label="Fermer" [disabled]="draftBusy()" (click)="closeDraft()">×</button>
+      <h2 id="draft-title">{{ d.id ? 'Modifier la session' : 'Planifier une session live' }}</h2>
+      <p class="modal-sub">{{ d.id ? 'Modifiez les informations de la session.' : 'Renseignez les informations de la session.' }}</p>
+      @if (draftErrors().length > 0) { <ul class="err" role="alert">@for (e of draftErrors(); track $index) {<li>{{ e }}</li>}</ul> }
+      <label>Cours<select class="form-input" [disabled]="d.id !== null" (change)="patch({courseId: $any($event.target).value})">@for (c of courses(); track c.id) {<option [value]="c.id" [selected]="c.id === d.courseId">{{ c.title }}</option>}</select></label>
+      <label>Titre<input class="form-input" maxlength="255" [value]="d.title" (input)="patch({title: $any($event.target).value})"/></label>
+      <label>Description<textarea class="form-input" rows="3" [value]="d.description" (input)="patch({description: $any($event.target).value})"></textarea></label>
+      <div class="row">
+        <label>Date et heure (votre fuseau)<input class="form-input" type="datetime-local" [value]="d.scheduledAt" (input)="patch({scheduledAt: $any($event.target).value})"/></label>
+        <label>Durée (min)<input class="form-input" type="number" min="5" max="480" [value]="d.durationMinutes" (input)="patch({durationMinutes: +$any($event.target).value})"/></label>
+      </div>
+      <div class="row">
+        <label>Participants max<input class="form-input" type="number" min="2" max="500" [value]="d.maxParticipants" (input)="patch({maxParticipants: +$any($event.target).value})"/></label>
+      </div>
+      <!-- TODO(api) : l'enregistrement automatique (Egress LiveKit + stockage) n'est pas démarré par le backend ; l'option est mémorisée et l'URL sera renseignée via webhook quand l'egress sera configuré. -->
+      <label class="check"><input type="checkbox" [checked]="d.recordingEnabled" (change)="patch({recordingEnabled: $any($event.target).checked})"/> Autoriser l'enregistrement</label>
+      <div class="actions-end"><button type="button" class="btn" [disabled]="draftBusy()" (click)="closeDraft()">Annuler</button><button type="button" class="btn btn-primary" [disabled]="draftBusy()" (click)="save()">{{ draftBusy() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
+    </div>
+  </div>
+}
+
+@if (participantsFor(); as s) { <app-live-participants-dialog [session]="s" (closed)="participantsFor.set(null)" /> }

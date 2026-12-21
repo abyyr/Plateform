@@ -1,6 +1,185 @@
-<header class="hdr"><h1>Forum & Messages</h1><div class="tabs"><button type="button" [class.active]="tab()==='forum'" (click)="setTab('forum')">Forum</button><button type="button" [class.active]="tab()==='messages'" (click)="setTab('messages')">Messages privés</button></div></header>
+<header class="hdr">
+  <h1>Forum &amp; Messages</h1>
+  <div class="tabs" role="group" aria-label="Type de conversation">
+    <button type="button" [class.active]="tab() === 'forum'" [disabled]="sending()" (click)="setTab('forum')">Forum</button>
+    <button type="button" [class.active]="tab() === 'messages'" [disabled]="sending()" (click)="setTab('messages')">Messages privés</button>
+  </div>
+</header>
+
+@if (pageNotice()) { <p class="page-notice" role="status">{{ pageNotice() }}</p> }
+
 <main class="forum-layout">
-  <aside class="channels"><div class="ch-head"><h2>Conversations</h2><label>⌕ <input placeholder="Rechercher"/></label></div><div class="channel active"><span>🎨</span><div><strong>UX/UI Design</strong><small>Sarah: Bienvenue !</small></div><b>2</b></div><div class="channel"><span>💻</span><div><strong>Développement Web</strong><small>Karim: Nouvel exercice</small></div></div><div class="dm"><span>SM</span><div><strong>Sarah Martin</strong><small>En ligne</small></div></div></aside>
-  <section class="messages"><header><span class="channel-ico">🎨</span><div><strong>UX/UI Design</strong><small>Communauté · 24 membres</small></div></header><div class="msg-list"><div class="date">Aujourd’hui</div>@for(m of messages();track $index){<article class="msg" [class.own]="m.own"><div class="avatar">{{m.own?'AM':'SM'}}</div><div><small>{{m.author}}</small><p>{{m.text}}</p><time>{{m.time}}</time></div></article>}</div><form class="composer" (submit)="$event.preventDefault();send()"><input [value]="message()" (input)="message.set($any($event.target).value)" placeholder="Écrire un message..."/><button type="submit">➤</button></form></section>
-  <aside class="threads"><header><h2>Fils récents</h2><button type="button">＋ Nouveau</button></header><article class="thread pinned"><small>Épinglé · Sarah Martin</small><h3>Ressources pour le module Wireframing</h3><p>Voici une liste de ressources utiles...</p><div><span>💬 12</span><span>UX/UI</span></div></article><article class="thread"><small>Karim · Il y a 1h</small><h3>Question sur CSS Grid</h3><p>Comment gérer les colonnes responsives ?</p><div><span>💬 5</span><span>Dev Web</span></div></article></aside>
+  <aside class="channels">
+    <div class="ch-head">
+      <h2>{{ tab() === 'forum' ? 'Canaux autorisés' : 'Conversations privées' }}</h2>
+      @if (tab() === 'forum') {
+        <label title="La recherche de canaux n’est pas encore prise en charge par l’API">⌕ <input placeholder="Recherche non disponible" disabled /></label>
+      } @else {
+        <label>⌕ <input [value]="conversationSearch()" (input)="searchConversations($any($event.target).value)" placeholder="Rechercher une conversation" /></label>
+      }
+    </div>
+
+    @if (tab() === 'forum') {
+      @if (channelsLoading()) {
+        <p class="list-state" aria-busy="true">Chargement des canaux…</p>
+      } @else if (channelsError()) {
+        <div class="list-state error" role="alert"><p>{{ channelsError() }}</p><button type="button" (click)="reloadChannels()">Réessayer</button></div>
+      } @else if (channels().length === 0) {
+        <p class="list-state">Aucun canal ne vous est accessible.</p>
+      } @else {
+        @for (channel of channels(); track channel.id) {
+          <button type="button" class="channel" [class.active]="selectedChannel()?.id === channel.id" [disabled]="sending()" (click)="selectChannel(channel)">
+            <span>{{ channel.type === 'course' ? '🎨' : '🔒' }}</span>
+            <div><strong>{{ channel.name }}</strong><small>{{ channel.course?.title ?? 'Canal privé' }}</small></div>
+          </button>
+        }
+      }
+    } @else {
+      <button type="button" class="new-conversation" [disabled]="sending()" (click)="openConversationForm()">＋ Nouvelle conversation</button>
+      @if (conversationFormOpen()) {
+        <form class="inline-form" (submit)="$event.preventDefault(); createConversation()">
+          <label>Participant
+            <select [value]="candidateParticipantId()" (change)="candidateParticipantId.set($any($event.target).value)" [disabled]="conversationCandidates().length === 0">
+              @for (participantId of conversationCandidates(); track participantId) {
+                <option [value]="participantId">Membre {{ participantId.slice(0, 8) }}</option>
+              }
+            </select>
+          </label>
+          @if (conversationCandidates().length === 0) { <small>Aucun participant accessible trouvé dans vos canaux.</small> }
+          @if (conversationsError()) { <small class="error" role="alert">{{ conversationsError() }}</small> }
+          <button type="submit" [disabled]="actionBusy() || sending() || conversationCandidates().length === 0">Créer</button>
+          <button type="button" (click)="conversationFormOpen.set(false)">Annuler</button>
+        </form>
+      }
+      @if (conversationsLoading() && conversations().length === 0) {
+        <p class="list-state" aria-busy="true">Chargement des conversations…</p>
+      } @else if (conversationsError() && conversations().length === 0) {
+        <div class="list-state error" role="alert"><p>{{ conversationsError() }}</p><button type="button" (click)="reloadConversations()">Réessayer</button></div>
+      } @else if (conversations().length === 0) {
+        <p class="list-state">Aucune conversation privée.</p>
+      } @else {
+        @if (conversationsError()) { <p class="list-state error" role="alert">{{ conversationsError() }} <button type="button" (click)="reloadConversations()">Réessayer</button></p> }
+        @for (conversation of conversations(); track conversation.id) {
+          <button type="button" class="channel" [class.active]="selectedConversation()?.id === conversation.id" [disabled]="sending()" (click)="selectConversation(conversation)">
+            <span>✉️</span><div><strong>{{ conversationTitle(conversation) }}</strong><small>{{ conversation.lastMessageAt ? (conversation.lastMessageAt | date:'short') : 'Aucun message' }}</small></div>
+          </button>
+        }
+        @if (hasMoreConversations()) { <button type="button" class="load-more" [disabled]="conversationsLoading()" (click)="loadMoreConversations()">Charger plus</button> }
+      }
+    }
+  </aside>
+
+  <section class="messages">
+    @if (tab() === 'forum' && selectedChannel(); as channel) {
+      <header>
+        <span class="channel-ico">{{ channel.type === 'course' ? '🎨' : '🔒' }}</span>
+        <div><strong>{{ selectedThread()?.title ?? channel.name }}</strong><small>{{ selectedThread() ? 'Fil de discussion' : (channel.course?.title ?? 'Canal privé') }}</small></div>
+        @if (selectedThread()) { <button type="button" class="back-to-channel" [disabled]="sending()" (click)="showChannelMessages()">Canal</button> }
+        <button type="button" class="back-to-channel" [disabled]="loadingNewer()" (click)="refreshNewerMessages()">{{ loadingNewer() ? '…' : '↻' }}</button>
+      </header>
+    } @else if (tab() === 'messages' && selectedConversation(); as conversation) {
+      <header>
+        <span class="channel-ico">✉️</span>
+        <div><strong>{{ conversationTitle(conversation) }}</strong><small>Messages privés</small></div>
+      <button type="button" class="back-to-channel" [disabled]="loadingNewer()" (click)="refreshNewerMessages()">{{ loadingNewer() ? '…' : '↻' }}</button>
+      </header>
+    } @else {
+      <header><span class="channel-ico">💬</span><div><strong>Forum &amp; Messages</strong><small>Sélectionnez un canal ou une conversation</small></div></header>
+    }
+
+    <div #messageViewport class="msg-list" (scroll)="onMessageScroll($event)">
+      @if (hasOlderMessages() && !loadingOlder()) { <button type="button" class="load-history" (click)="loadOlderHistory()">Charger l’historique précédent</button> }
+      @if (loadingOlder()) { <p class="list-state" aria-busy="true">Chargement de l’historique…</p> }
+      @if (historyError()) { <div class="list-state error" role="alert">{{ historyError() }} <button type="button" (click)="loadOlderHistory()">Réessayer</button></div> }
+      @if (loadingMessages()) {
+        <p class="list-state" aria-busy="true">Chargement des messages…</p>
+      } @else if (messagesError()) {
+        <div class="list-state error" role="alert"><p>{{ messagesError() }}</p><button type="button" (click)="retryMessages()">Réessayer</button></div>
+      } @else if (messages().length === 0 && hasMessageSelection()) {
+        <p class="list-state">Aucun message pour le moment.</p>
+      } @else {
+        @for (message of messages(); track message.id) {
+          <article class="msg" [class.own]="message.own">
+            <div class="avatar">{{ message.own ? 'Vous' : message.authorName.slice(0, 2).toUpperCase() }}</div>
+            <div class="msg-body">
+              <small>{{ message.own ? 'Vous' : message.authorName }}</small>
+              @if (message.content) { <p>{{ message.content }}</p> }
+              @for (url of message.attachmentUrls; track url) {
+                <button type="button" class="attachment-link" (click)="downloadAttachment(url)">📎 Télécharger la pièce jointe</button>
+              }
+              @for (file of message.files ?? []; track file.name + file.size) {
+                <small class="pending-file">📎 {{ file.name }}</small>
+              }
+              <time>{{ message.createdAt | date:'shortTime' }}</time>
+              @if (message.deliveryStatus === 'sending') { <small class="delivery">Envoi en cours…</small> }
+              @if (message.deliveryStatus === 'failed') {
+                <small class="delivery error">Échec de l’envoi</small>
+                <button type="button" class="retry" [disabled]="sending()" (click)="retryMessage(message)">Réessayer</button>
+              }
+              @if (canDelete(message)) {
+                @if (deleteConfirmationId() === message.id) {
+                  <small>Supprimer ce message ?</small>
+                  <button type="button" class="retry" [disabled]="actionBusy()" (click)="deleteMessage(message)">Confirmer</button>
+                  <button type="button" class="retry" (click)="deleteConfirmationId.set(null)">Garder</button>
+                } @else {
+                  <button type="button" class="retry" (click)="deleteConfirmationId.set(message.id)">Supprimer</button>
+                }
+              }
+            </div>
+          </article>
+        }
+      }
+    </div>
+
+    @if (hasMessageSelection()) {
+      <form class="composer" (submit)="$event.preventDefault(); sendMessage()">
+        @if (selectedFiles().length > 0) {
+          <div class="selected-files">
+            @for (file of selectedFiles(); track file.name + file.size; let i = $index) {
+              <span>{{ file.name }} <button type="button" aria-label="Retirer le fichier" (click)="removeSelectedFile(i)">×</button></span>
+            }
+          </div>
+        }
+        @if (composerError()) { <small class="error" role="alert">{{ composerError() }}</small> }
+        <label class="attach-button" title="Joindre un fichier">📎<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple (change)="onFilesSelected($event)" /></label>
+        <input [value]="messageText()" (input)="messageText.set($any($event.target).value)" placeholder="Écrire un message…" maxlength="10000" [disabled]="sending()" />
+        <button type="submit" [disabled]="sending() || (!messageText().trim() && selectedFiles().length === 0)" [attr.aria-label]="sending() ? 'Envoi en cours' : 'Envoyer le message'">{{ sending() ? '…' : '➤' }}</button>
+      </form>
+    }
+  </section>
+
+  <aside class="threads">
+    @if (tab() === 'forum') {
+      <header><h2>Fils de discussion</h2><button type="button" [disabled]="!selectedChannel() || sending()" (click)="openThreadForm()">＋ Nouveau</button></header>
+      @if (threadFormOpen()) {
+        <form class="inline-form" (submit)="$event.preventDefault(); createThread()">
+          <label>Titre<input [value]="threadTitle()" (input)="threadTitle.set($any($event.target).value)" maxlength="255" />@if (threadFieldErrors().title) { <small class="error" role="alert">{{ threadFieldErrors().title }}</small> }</label>
+          <label>Message<textarea [value]="threadContent()" (input)="threadContent.set($any($event.target).value)" maxlength="10000"></textarea>@if (threadFieldErrors().content) { <small class="error" role="alert">{{ threadFieldErrors().content }}</small> }</label>
+          @if (threadsError()) { <small class="error" role="alert">{{ threadsError() }}</small> }
+          <button type="submit" [disabled]="actionBusy() || sending() || !threadTitle().trim() || !threadContent().trim()">Publier</button>
+          <button type="button" (click)="threadFormOpen.set(false)">Annuler</button>
+        </form>
+      }
+      <label class="thread-search">⌕ <input [value]="threadSearch()" (input)="searchThreads($any($event.target).value)" placeholder="Rechercher les fils" [disabled]="!selectedChannel()" /></label>
+      @if (threadsLoading() && threads().length === 0) {
+        <p class="list-state" aria-busy="true">Chargement des fils…</p>
+      } @else if (threadsError()) {
+        <div class="list-state error" role="alert"><p>{{ threadsError() }}</p><button type="button" (click)="reloadThreads()">Réessayer</button></div>
+      } @else if (threads().length === 0) {
+        <p class="list-state">Aucun fil dans ce canal.</p>
+      } @else {
+        @for (thread of threads(); track thread.id) {
+          <article class="thread" [class.pinned]="thread.pinned" [class.selected]="selectedThread()?.id === thread.id">
+            <small>{{ thread.pinned ? '📌 Épinglé · ' : '' }}{{ thread.author.name }} · {{ thread.createdAt | date:'short' }}</small>
+            <button type="button" class="thread-title" [disabled]="sending()" (click)="selectThread(thread)"><h3>{{ thread.title }}</h3></button>
+            <p>{{ thread.content }}</p>
+          </article>
+        }
+        @if (hasMoreThreads()) { <button type="button" class="load-more" [disabled]="threadsLoading()" (click)="loadMoreThreads()">Charger plus</button> }
+      }
+    } @else {
+      <header><h2>Messages privés</h2></header>
+      <p class="list-state">La recherche des conversations et leur historique sont synchronisés avec le serveur.</p>
+    }
+  </aside>
 </main>

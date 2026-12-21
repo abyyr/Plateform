@@ -1,2 +1,49 @@
-<header class="page-header admin-header"><div><h1>💰 Revenus & Ventes</h1><p>Mars 2026 · 18 420€ ce mois · +22% vs N-1</p></div><label class="search-bar"><input placeholder="Rechercher…"/></label><button class="icon-btn" type="button">🔔</button></header>
-<main class="page-content"><div class="grid-4">@for(s of [{i:'💰',v:'18 420€',l:'Revenus ce mois'},{i:'📈',v:'34 780€',l:'Cumul 2026'},{i:'🛒',v:'412',l:'Ventes ce mois'},{i:'⚡',v:'44.73€',l:'Panier moyen'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{s.v}}</strong><small>{{s.l}}</small></article>}</div><div class="revenue-layout"><section class="card card-p"><div class="card-title">📊 Évolution des revenus <div class="period"><button type="button" [class.active]="period()==='Mois'" (click)="period.set('Mois')">Mois</button><button type="button" [class.active]="period()==='Trimestre'" (click)="period.set('Trimestre')">Trimestre</button><button type="button" [class.active]="period()==='Année'" (click)="period.set('Année')">Année</button></div></div><div class="chart-bars">@for(v of revenue;track $index;let i=$index){<div><i [style.height.px]="v/18420*165" [class.last]="i===6"></i><small>{{months[i]}}</small></div>}</div></section><section class="card card-p"><div class="card-title">🥧 Par cours</div><div class="course-revenue"><div><span>UX/UI Design Avancé</span><strong>6 200€</strong><i><b style="width:78%"></b></i></div><div><span>Figma Masterclass</span><strong>4 460€</strong><i><b style="width:56%"></b></i></div><div><span>Motion Design CSS</span><strong>3 170€</strong><i><b style="width:40%"></b></i></div></div></section></div><section class="card"><div class="card-title card-pad">💳 Dernières transactions</div><div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>ID</th><th>Étudiant</th><th>Cours</th><th>Montant</th><th>Type</th><th>Statut</th></tr></thead><tbody>@for(t of tx;track t.id){<tr><td>{{t.id}}</td><td>{{t.student}}</td><td>{{t.course}}</td><td class="amount">{{t.amount}}</td><td><span class="pill pill-blue">{{t.type}}</span></td><td><span class="pill" [class.pill-green]="t.status==='Réussi'" [class.pill-orange]="t.status==='En attente'">{{t.status}}</span></td></tr>}</tbody></table></div></section></main>
+<header class="page-header admin-header"><div><h1>💰 Revenus & Ventes</h1><p>{{ headerLabel() }}</p></div><label class="search-bar"><input placeholder="Référence ou étudiant…" [value]="search()" (input)="onSearch($any($event.target).value)"/></label><button class="icon-btn" type="button">🔔</button></header>
+<main class="page-content">
+  @if (revenueError()) { <div class="notice err" role="alert">{{ revenueError() }} <button type="button" class="link" (click)="reloadRevenue()">Réessayer</button></div> }
+  <div class="grid-4">
+    <!-- Montants fournis par /analytics/admin/revenue : EUR uniquement, nets des remboursements. -->
+    @for(s of [{i:'💰',v:revenue()?.summary?.periodRevenue,l:'Revenus (période)',m:true},{i:'📈',v:revenue()?.summary?.yearToDateRevenue,l:'Cumul année',m:true},{i:'🛒',v:revenue()?.summary?.salesCount,l:'Ventes (période)',m:false},{i:'⚡',v:revenue()?.summary?.averageBasket,l:'Panier moyen',m:true}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{ s.v === undefined ? '—' : (s.m ? money(s.v) : s.v) }}</strong><small>{{s.l}}</small></article>}
+  </div>
+  <div class="revenue-layout">
+    <section class="card card-p"><div class="card-title">📊 Évolution des revenus <div class="period">@for (p of periods; track p.id) {<button type="button" [class.active]="period()===p.id" (click)="setPeriod(p.id)">{{ p.label }}</button>}</div></div>
+      @if (revenueLoading()) { <p class="state" aria-busy="true">Chargement…</p> }
+      @else if (!revenue() || revenue()!.revenueSeries.length === 0) { <p class="state">Aucun revenu sur cette période.</p> }
+      @else { <div class="chart-bars">@for(v of revenue()!.revenueSeries;track v.period;let i=$index;let last=$last){<div [title]="money(v.amount)"><i [style.height.px]="v.amount > 0 ? v.amount/maxAmount()*165 : 0" [class.last]="last"></i><small>{{ barLabel(v.period) }}</small></div>}</div> }
+    </section>
+    <section class="card card-p"><div class="card-title">🥧 Par cours</div>
+      @if (revenue() && revenue()!.byCourse.length === 0) { <p class="state">Aucune vente.</p> }
+      <div class="course-revenue">@for (c of revenue()?.byCourse ?? []; track c.courseId) {<div><span>{{ c.title }}</span><strong>{{ money(c.revenue) }}</strong><i><b [style.width.%]="c.sharePercent"></b></i></div>}</div></section>
+  </div>
+  <section class="card"><div class="card-title card-pad">💳 Transactions</div>
+    <div class="filters">
+      <label>Type<select [value]="typeFilter()" (change)="setType($any($event.target).value)"><option value="">Tous</option><option value="online">En ligne</option><option value="offline">Hors ligne</option><option value="refund">Remboursement</option></select></label>
+      <label>Statut<select [value]="statusFilter()" (change)="setStatus($any($event.target).value)"><option value="">Tous</option><option value="pending">En attente</option><option value="succeeded">Réussi</option><option value="processed">Traité</option><option value="failed">Échoué</option><option value="refunded">Remboursé</option></select></label>
+      <label>Du<input type="date" [value]="dateFrom()" (change)="setDate('from', $any($event.target).value)" /></label>
+      <label>Au<input type="date" [value]="dateTo()" (change)="setDate('to', $any($event.target).value)" /></label>
+      <!-- TODO(api) : GET /payments accepte dateFrom/dateTo mais le service ne les applique pas encore ; GET /exports/payments n'existe pas. -->
+      <button type="button" class="btn btn-admin-ghost" disabled title="Export indisponible : GET /exports/payments n'existe pas dans l'API">⬇ Exporter CSV</button>
+      <button type="button" class="btn btn-admin-ghost" disabled title="Export indisponible : GET /exports/payments n'existe pas dans l'API">⬇ Exporter XLSX</button>
+    </div>
+    @if (notice(); as n) { <div class="notice pad" [class.ok]="n.kind==='ok'" [class.err]="n.kind==='err'" [attr.role]="n.kind==='err' ? 'alert' : 'status'">{{ n.text }}</div> }
+    @if (loading()) { <p class="state" aria-busy="true">Chargement des transactions…</p> }
+    @else if (error()) { <div class="state"><p role="alert">{{ error() }}</p><button type="button" class="btn btn-admin-ghost" (click)="reload()">Réessayer</button></div> }
+    @else if (payments().length === 0) { <p class="state">Aucune transaction ne correspond à ces filtres.</p> }
+    @else {
+    <div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>ID</th><th>Date</th><th>Étudiant</th><th>Cours</th><th>Montant</th><th>Type</th><th>Statut</th><th>Actions</th></tr></thead><tbody>
+      @for(t of payments();track t.id){<tr><td>{{ shortId(t.id) }}</td><td>{{ dateLabel(t.createdAt) }}</td><td>{{ t.student?.name ?? '—' }}</td><td>{{ t.course?.title ?? '—' }}</td><td class="amount">{{ money(t.amount, t.currency) }}</td><td><span class="pill pill-blue">{{ typeLabel(t.type) }}</span></td><td><span class="pill" [class.pill-green]="t.status==='succeeded'||t.status==='processed'" [class.pill-orange]="t.status==='pending'" [class.pill-red]="t.status==='failed'||t.status==='refunded'">{{ statusLabel(t.status) }}</span></td>
+        <td class="row-actions">
+          @if (canConfirm(t)) { <button class="btn btn-admin-primary" type="button" [disabled]="busyId()===t.id" (click)="openConfirm(t)">Confirmer</button> }
+          @if (canRefund(t)) { <button class="btn btn-admin-ghost danger" type="button" [disabled]="busyId()===t.id" (click)="openRefund(t)">Rembourser</button> }
+        </td></tr>}
+    </tbody></table></div>
+    <div class="pager"><button type="button" [disabled]="page()<=1" (click)="goToPage(page()-1)">←</button><span>Page {{ page() }} / {{ totalPages() || 1 }} · {{ total() }} transactions</span><button type="button" [disabled]="page()>=totalPages()" (click)="goToPage(page()+1)">→</button></div>
+    }
+  </section></main>
+
+@if (refundTarget(); as p) {
+  <app-reason-dialog heading="Rembourser le paiement" [subject]="(p.student?.name ?? '') + ' — ' + (p.course?.title ?? '') + ' — ' + money(p.amount, p.currency)" confirmLabel="Rembourser" [confirmationText]="'Je confirme le remboursement de ' + money(p.amount, p.currency) + ' ; l’inscription associée sera annulée.'" [busy]="busyId()===p.id" [error]="dialogError()" (confirmed)="confirmRefund($event)" (cancelled)="refundTarget.set(null)" />
+}
+@if (confirmTarget(); as p) {
+  <app-payment-confirm-dialog [subject]="(p.student?.name ?? '') + ' — ' + money(p.amount, p.currency)" [busy]="busyId()===p.id" [error]="dialogError()" (confirmed)="confirmPayment($event)" (cancelled)="confirmTarget.set(null)" />
+}

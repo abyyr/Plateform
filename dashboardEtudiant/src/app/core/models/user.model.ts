@@ -1,19 +1,4 @@
-export type Role = 'admin' | 'trainer' | 'student';
-export type UserStatus = 'active' | 'inactive' | 'suspended' | 'pending';
-
-export interface User {
-  id: string;
-  name: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone?: string;
-  avatarUrl?: string;
-  role: Role;
-  status: UserStatus;
-  createdAt: string;
-  lastActivityAt?: string;
-}
+export type { Role, User, UserStatus } from '../../data-access/models/user.model';
 
 export interface StudentProfile {
   userId: string;

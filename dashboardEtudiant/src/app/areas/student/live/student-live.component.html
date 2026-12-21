@@ -1,0 +1,27 @@
+<header class="hdr"><div><h1>Sessions live</h1><p>Les visioconférences de vos cours</p></div><div class="tabs">@for (t of tabs; track t.id) {<button type="button" [class.active]="tab()===t.id" (click)="setTab(t.id)">{{ t.label }}</button>}</div><button class="ibtn" type="button">🔔</button></header>
+<main class="page">
+  @if (service.loading() && service.items().length === 0) { <p class="state" aria-busy="true">Chargement des sessions…</p> }
+  @else if (service.error()) { <div class="state"><p role="alert">{{ service.error() }}</p><button type="button" class="retry" (click)="reload()">Réessayer</button></div> }
+  @else if (service.items().length === 0) { <p class="state">{{ tab() === 'active' ? 'Aucune session en cours ou à venir dans vos cours.' : 'Aucune session terminée.' }}</p> }
+  @else {
+    <div class="list">@for (s of service.items(); track s.id) {
+      <article class="card" [class.is-live]="s.status==='live'">
+        <div class="info"><span class="tag" [class.live]="s.status==='live'">{{ s.status==='live' ? '🔴 En direct' : labels[s.status] }}</span><h3>{{ s.title }}</h3>
+          <p>{{ s.course.title }} · avec {{ s.trainer.name }}</p>
+          <p class="muted">📅 {{ s.scheduledAt | date:'EEEE d MMMM y, HH:mm' }} · {{ s.durationMinutes }} min</p>
+          @if (s.description) { <p class="desc">{{ s.description }}</p> }</div>
+        <div class="cta">
+          @switch (s.status) {
+            @case ('live') { <a class="btn" [routerLink]="['/live', s.id]">Rejoindre</a> }
+            @case ('scheduled') {
+              @if (!isDue(s.scheduledAt)) { <span class="count" aria-label="Début dans">{{ countdown(s.scheduledAt) }}</span> } @else { <span class="count soon">Va démarrer</span> }
+              <a class="btn secondary" [routerLink]="['/live', s.id]">Salle d'attente</a>
+            }
+            @default { @if (s.recordingEnabled && s.recordingUrl) { <a class="btn secondary" [href]="s.recordingUrl" target="_blank" rel="noopener noreferrer">Revoir l'enregistrement</a> } @else { <span class="muted">Terminée</span> } }
+          }
+        </div>
+      </article>}
+    </div>
+    <div class="pager"><button type="button" [disabled]="page()<=1" (click)="goToPage(page()-1)">←</button><span>Page {{ page() }} / {{ service.totalPages() || 1 }}</span><button type="button" [disabled]="page()>=service.totalPages()" (click)="goToPage(page()+1)">→</button></div>
+  }
+</main>

@@ -1,2 +1,127 @@
-<header class="page-header"><div><h1>👨‍🎓 Mes Étudiants</h1><p>128 étudiants actifs</p></div><div class="tab-bar"><button type="button" [class.active]="filter()==='all'" (click)="filter.set('all')">Tous</button><button type="button" [class.active]="filter()==='actif'" (click)="filter.set('actif')">Actifs</button><button type="button" [class.active]="filter()==='difficulte'" (click)="filter.set('difficulte')">En difficulté</button></div></header>
-<main class="page-content"><div class="grid-5">@for(s of [{i:'👨‍🎓',v:'128',l:'Total'},{i:'✅',v:'103',l:'Actifs'},{i:'⚠️',v:'12',l:'En difficulté'},{i:'🎓',v:'13',l:'Certifiés'},{i:'📊',v:'72%',l:'Complétion moy.'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{s.v}}</strong><small>{{s.l}}</small></article>}</div><div class="student-layout"><section><label class="search-bar"><input [value]="search()" (input)="search.set($any($event.target).value)" placeholder="Rechercher un étudiant…"/></label><div class="student-list">@for(s of students;track s.name){@if(visible(s)){<article class="student-row" (click)="select(s)"><span class="avatar">{{s.initials}}</span><div class="info"><strong>{{s.name}}</strong><small>{{s.course}}</small><div class="bar"><i [style.width]="s.progress"></i></div></div><b [class.warning]="s.status==='difficulte'">{{s.progress}}</b><span>{{s.last}}</span></article>}}</div></section><aside class="detail"><div class="dp-head"><span>{{selected().initials}}</span><h2>{{selected().name}}</h2><p>{{selected().course}}</p></div><div class="dp-body"><div><span>Progression</span><strong>{{selected().progress}}</strong></div><div><span>Score</span><strong>{{selected().score}}</strong></div><div><span>Dernière activité</span><strong>{{selected().last}}</strong></div></div></aside></div></main>
+<header class="page-header">
+  <div><h1>👨‍🎓 Mes Étudiants</h1>@if (data(); as result) { <p>{{result.period.from | date:'mediumDate'}} – {{result.period.to | date:'mediumDate'}}</p> }</div>
+  <div class="tab-bar">
+    @for (option of statusOptions; track option.value) {
+      <button type="button" [class.active]="filter() === option.value" (click)="setStatus(option.value)">{{option.label}}</button>
+    }
+  </div>
+</header>
+
+<main class="page-content">
+  @if (data(); as result) {
+    <section class="grid-5">
+      <article class="stat-card"><span>👨‍🎓</span><strong>{{result.summary.totalStudents}}</strong><small>Étudiants</small></article>
+      <article class="stat-card"><span>✅</span><strong>{{result.summary.activeStudents}}</strong><small>Actifs</small></article>
+      <article class="stat-card"><span>⚠️</span><strong>{{result.summary.studentsInDifficulty}}</strong><small>En difficulté</small></article>
+      <article class="stat-card"><span>🎓</span><strong>{{result.summary.certifiedStudents}}</strong><small>Certifiés</small></article>
+      <article class="stat-card"><span>📊</span><strong>{{result.summary.averageCompletionPercent}}%</strong><small>Complétion moyenne</small></article>
+    </section>
+  }
+
+  <section class="contact-all card">
+    <div><h2>Contacter les étudiants d’un cours</h2><p>Le message sera envoyé à tous les étudiants inscrits au cours sélectionné.</p></div>
+    <label>Cours
+      <select [value]="contactCourseId()" (change)="contactCourseId.set($any($event.target).value)">
+        <option value="">Choisir un cours</option>
+        @for (course of data()?.enrollmentsByCourse ?? []; track course.courseId) { <option [value]="course.courseId">{{course.title}}</option> }
+      </select>
+    </label>
+    <label>Message
+      <textarea [value]="contactMessage()" (input)="contactMessage.set($any($event.target).value)" rows="3" maxlength="5000" placeholder="Votre message…"></textarea>
+    </label>
+    @if (contactValidationError()) { <p class="form-error" role="alert">{{contactValidationError()}}</p> }
+    @if (contactNotice(); as notice) { <p [class.form-error]="notice.kind === 'err'" [attr.role]="notice.kind === 'err' ? 'alert' : 'status'">{{notice.text}}</p> }
+    <button class="btn contact-button" type="button" [disabled]="contactBusy()" (click)="requestContactAll()">Contacter tous</button>
+  </section>
+
+  <div class="student-layout">
+    <section>
+      <div class="student-filters">
+        <label class="search-bar"><input [value]="search()" (input)="setSearch($any($event.target).value)" placeholder="Rechercher un étudiant…"/></label>
+        <select [value]="courseId()" (change)="setCourse($any($event.target).value)" aria-label="Filtrer par cours">
+          <option value="">Tous les cours</option>
+          @for (course of data()?.enrollmentsByCourse ?? []; track course.courseId) { <option [value]="course.courseId">{{course.title}}</option> }
+        </select>
+      </div>
+
+      @if (loading()) { <p class="students-state" aria-busy="true">Chargement des étudiants…</p> }
+      @else if (error()) { <div class="students-state error" role="alert">{{error()}} <button class="btn" type="button" (click)="reload()">Réessayer</button></div> }
+      @else if (data(); as result) {
+        @if (result.students.items.length === 0) { <p class="students-state">Aucun étudiant ne correspond à ces filtres.</p> }
+        @else {
+          <div class="student-table-wrap">
+            <table class="student-table">
+              <thead><tr>
+                <th><button type="button" (click)="toggleSort('name')">Étudiant ↕</button></th>
+                <th><button type="button" (click)="toggleSort('courseTitle')">Cours ↕</button></th>
+                <th><button type="button" (click)="toggleSort('progressPercent')">Progression ↕</button></th>
+                <th><button type="button" (click)="toggleSort('score')">Score ↕</button></th>
+                <th><button type="button" (click)="toggleSort('lastActivityAt')">Dernière activité ↕</button></th>
+              </tr></thead>
+              <tbody>
+                @for (student of result.students.items; track student.id) {
+                  <tr [class.selected]="selected()?.id === student.id" (click)="select(student)">
+                    <td><span class="avatar">{{initials(student.name)}}</span><span class="student-name">{{student.name}}</span>
+                      @if (student.isStruggling) {
+                        <div class="reasons">
+                          @for (reason of student.strugglingReasons; track reason) { <small>{{reasonLabel(reason)}}</small> }
+                        </div>
+                      }
+                    </td>
+                    <td>{{student.courseTitle}}</td>
+                    <td><strong>{{student.progressPercent}}%</strong></td>
+                    <td>{{student.score === null ? '—' : (student.score | number:'1.0-1')}}</td>
+                    <td>{{student.lastActivityAt ? (student.lastActivityAt | date:'short') : '—'}}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <nav class="pagination" aria-label="Pagination étudiants">
+            <span>{{result.students.total}} étudiant(s) · page {{result.students.page}} / {{result.students.totalPages || 1}}</span>
+            <div><button type="button" [disabled]="page() <= 1 || loading()" (click)="changePage(page() - 1)">Précédent</button><button type="button" [disabled]="page() >= result.students.totalPages || loading()" (click)="changePage(page() + 1)">Suivant</button></div>
+          </nav>
+        }
+      }
+    </section>
+
+    <aside class="detail">
+      @if (selected(); as student) {
+        <div class="dp-head"><span>{{initials(student.name)}}</span><h2>{{student.name}}</h2><p>{{student.email}}</p></div>
+        <div class="dp-body">
+          @if (detailLoading()) { <p aria-busy="true">Chargement du dossier…</p> }
+          @else if (detailError()) { <p class="form-error" role="alert">{{detailError()}}</p> }
+          @else if (selectedDetail(); as detail) {
+            @for (enrollment of detail.enrollments; track enrollment.id) {
+              @if (enrollment.courseId === student.courseId) {
+                <section class="enrollment-detail">
+                  <h3>{{enrollment.course.title}}</h3>
+                  <p>Statut : {{enrollment.status}}</p>
+                  @for (progress of detail.progress; track progress.courseId) {
+                    @if (progress.courseId === enrollment.courseId) {
+                      <div><span>Progression</span><strong>{{progress.percentage}}%</strong></div>
+                      <div><span>Leçons</span><strong>{{progress.completedLessons}} / {{progress.totalLessons}}</strong></div>
+                      <div><span>Temps d’étude</span><strong>{{progress.timeSpentMinutes}} min</strong></div>
+                      <div><span>Dernière activité</span><strong>{{progress.lastActivityAt ? (progress.lastActivityAt | date:'short') : '—'}}</strong></div>
+                    }
+                  }
+                </section>
+              }
+            }
+            @if (detail.enrollments.length === 0) { <p>Aucune inscription disponible.</p> }
+          }
+        </div>
+      } @else { <p class="students-state">Sélectionnez un étudiant pour voir son dossier.</p> }
+    </aside>
+  </div>
+</main>
+
+@if (contactConfirmationOpen()) {
+  <div class="modal-bg" (click)="cancelContactAll()">
+    <section class="modal-inner" role="dialog" aria-modal="true" aria-labelledby="contact-confirm-title" (click)="$event.stopPropagation()">
+      <h2 id="contact-confirm-title">Confirmer l’envoi collectif</h2>
+      <p>Le message sera envoyé à tous les étudiants du cours sélectionné. Voulez-vous continuer ?</p>
+      <div><button type="button" class="btn" [disabled]="contactBusy()" (click)="cancelContactAll()">Annuler</button><button type="button" class="btn contact-button" [disabled]="contactBusy()" (click)="confirmContactAll()">{{contactBusy() ? 'Envoi…' : 'Confirmer l’envoi'}}</button></div>
+    </section>
+  </div>
+}

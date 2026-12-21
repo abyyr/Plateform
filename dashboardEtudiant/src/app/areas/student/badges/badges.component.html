@@ -1,9 +1,37 @@
-<header class="hdr"><h1>Badges & Certificats</h1><div class="tabs"><button type="button" class="active">Badges</button><button type="button">Certificats</button></div><button class="ibtn" type="button">🔔</button></header>
+<header class="hdr"><h1>Badges & Certificats</h1><div class="tabs"><button type="button" [class.active]="tab()==='badges'" (click)="tab.set('badges')">Badges</button><button type="button" [class.active]="tab()==='certs'" (click)="tab.set('certs')">Certificats</button></div><button class="ibtn" type="button">🔔</button></header>
 <main class="page">
-  <section class="hero"><div><h2>Votre collection</h2><p>Continuez à apprendre pour débloquer de nouveaux badges.</p><div class="hero-stats"><div><strong>12</strong><small>Badges</small></div><div><strong>1 850</strong><small>XP gagnés</small></div><div><strong>#8</strong><small>Classement</small></div></div></div><div class="rank">🏅<strong>Explorateur</strong><small>Top 12%</small></div></section>
-  <h2 class="title">Mes badges <span>12</span></h2>
-  <section class="badges">@for(b of badges;track b.name){<article [class]="b.tone" (click)="open(b)"><div class="badge-icon">{{b.icon}}</div><h3>{{b.name}}</h3><p>{{b.desc}}</p><small>⚡ {{b.xp}} XP</small><b>{{b.date}}</b></article>}@for(l of locked;track $index){<article class="locked"><div class="badge-icon">{{l}}</div><h3>À débloquer</h3><p>Continuez votre progression</p></article>}</section>
-  <h2 class="title">Certificats</h2>
-  <section class="cert-grid"><article class="cert obtained"><span>🏅</span><div><h3>UX/UI Design Fondamentaux</h3><p>DesignLMS · 25 mars 2026</p></div><button type="button">Télécharger</button></article><article class="cert progress"><span>📘</span><div><h3>Développement Web Moderne</h3><p>Progression : 42%</p></div><button type="button">Continuer</button></article></section>
+  <section class="hero"><div><h2>Votre collection</h2><p>Continuez à apprendre pour débloquer de nouveaux badges.</p>
+    <!-- Niveau et XP : GET /dashboard/student (xpGoal). Le classement n'existe pas dans l'API : TODO(api). -->
+    <div class="hero-stats"><div><strong>{{ loading() ? '…' : mine().length }}</strong><small>Badges</small></div><div><strong>{{ xpGoal() ? (xpGoal()!.xp | number:'1.0-0') : '—' }}</strong><small>XP gagnés</small></div><div><strong>—</strong><small>Classement</small></div></div></div>
+    <div class="rank">🏅<strong>{{ xpGoal() ? 'Niveau ' + xpGoal()!.level : '—' }}</strong><small>@if (xpGoal(); as g) { {{ g.xpCurrent }} / {{ g.xpNext }} XP }</small></div></section>
+
+  @if (notice(); as n) { <div class="notice" [class.ok]="n.kind==='ok'" [class.err]="n.kind==='err'" [attr.role]="n.kind==='err' ? 'alert' : 'status'">{{ n.text }}</div> }
+
+  @if (tab() === 'badges') {
+    <h2 class="title">Mes badges <span>{{ mine().length }}</span></h2>
+    @if (loading()) { <p class="state" aria-busy="true">Chargement des badges…</p> }
+    @else if (error()) { <div class="state"><p role="alert">{{ error() }}</p><button type="button" class="retry" (click)="loadBadges()">Réessayer</button></div> }
+    @else {
+      @if (mine().length === 0 && locked().length === 0) { <p class="state">Aucun badge n'est encore disponible.</p> }
+      <section class="badges">
+        @for (sb of mine(); track sb.id; let i = $index) {<article [class]="tones[i % tones.length]" (click)="openObtained(sb)"><div class="badge-icon">@if (isImageIcon(sb.badge.icon)) {<img [src]="sb.badge.icon" alt="" class="icon-img" />} @else {{{ sb.badge.icon }}}</div><h3>{{ sb.badge.name }}</h3><p>{{ sb.badge.description }}</p><small>⚡ {{ sb.badge.xpReward }} XP</small><b>{{ sb.awardedAt | date:'d MMMM y' }}</b></article>}
+        @for (b of locked(); track b.id) {<article class="locked" (click)="openLocked(b)"><div class="badge-icon">@if (isImageIcon(b.icon)) {<img [src]="b.icon" alt="" class="icon-img" />} @else {{{ b.icon }}}</div><h3>À débloquer</h3><p>{{ ruleLabel(b.rule) }}</p></article>}
+      </section>
+    }
+  } @else {
+    <h2 class="title">Certificats</h2>
+    @if (certLoading()) { <p class="state" aria-busy="true">Chargement des certificats…</p> }
+    @else if (certError()) { <div class="state"><p role="alert">{{ certError() }}</p><button type="button" class="retry" (click)="loadCertificates()">Réessayer</button></div> }
+    @else if (certificates().length === 0) { <p class="state">Aucun certificat pour l'instant. Terminez un cours pour en obtenir un.</p> }
+    @else {
+      <section class="cert-grid">@for (c of certificates(); track c.id) {<article class="cert obtained"><span>🏅</span><div><h3>{{ c.course?.title ?? 'Cours' }}</h3><p>{{ c.issuedAt | date:'d MMMM y' }} · Score {{ toNumber(c.score) | number:'1.0-1' }}% · {{ c.downloadCount }} téléchargement(s)@if (c.status === 'revoked') { · <strong>Révoqué</strong> }</p></div>
+        <button type="button" [disabled]="c.status === 'revoked' || downloadingId() === c.id" (click)="download(c)">{{ downloadingId() === c.id ? '…' : 'Télécharger' }}</button>
+        <button type="button" class="secondary" [disabled]="c.status === 'revoked'" (click)="share(c)">Partager</button></article>}</section>
+      <div class="pager"><button type="button" [disabled]="certPage()<=1" (click)="goToCertPage(certPage()-1)">←</button><span>Page {{ certPage() }} / {{ certPages() || 1 }}</span><button type="button" [disabled]="certPage()>=certPages()" (click)="goToCertPage(certPage()+1)">→</button></div>
+    }
+  }
 </main>
-@if(selected()){<div class="modal-bg" (click)="selected.set(null)"><article class="modal" (click)="$event.stopPropagation()"><button type="button" class="close" (click)="selected.set(null)">×</button><span class="modal-icon">{{selected().icon}}</span><h2>{{selected().name}}</h2><p>{{selected().desc}}</p><b>⚡ {{selected().xp}} XP</b><div><button type="button" class="share">Partager</button><button type="button" class="close2" (click)="selected.set(null)">Fermer</button></div></article></div>}
+@if(selected(); as s){<div class="modal-bg" (click)="selected.set(null)"><article class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()"><button type="button" class="close" aria-label="Fermer" (click)="selected.set(null)">×</button><span class="modal-icon">@if (isImageIcon(s.badge.icon)) {<img [src]="s.badge.icon" alt="" class="icon-img" />} @else {{{ s.badge.icon }}}</span><h2>{{ s.badge.name }}</h2><p>{{ s.badge.description }}</p><p><em>{{ ruleLabel(s.badge.rule) }}</em></p><b>⚡ {{ s.badge.xpReward }} XP</b>
+  @if (s.awardedAt) { <p class="muted">Obtenu le {{ s.awardedAt | date:'d MMMM y' }}</p> } @else { <p class="muted">Pas encore obtenu.</p> }
+  <!-- TODO(api) : il n'existe pas de page publique de badge à partager ; « Partager » n'est proposé que pour les certificats (lien de vérification public). -->
+  <div><button type="button" class="close2" (click)="selected.set(null)">Fermer</button></div></article></div>}

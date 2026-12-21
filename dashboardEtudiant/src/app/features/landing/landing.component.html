@@ -1,0 +1,558 @@
+<div class="landing-page">
+
+
+<!-- ══════════ NAV ══════════ -->
+<nav class="nav" id="mainNav">
+  <div class="nav-logo" (click)="scrollToTop()">
+    <div class="nav-logo-icon">🎓</div>
+    <span class="nav-logo-text">EmoClass</span>
+  </div>
+  <div class="nav-links" [class.open]="mobileMenuOpen()">
+    <a class="nav-link" (click)="scrollToSection('features')">Fonctionnalités</a>
+    <a class="nav-link" (click)="scrollToSection('courses')">Cours</a>
+    <a class="nav-link" (click)="scrollToSection('pricing')">Tarifs</a>
+    <a class="nav-link" (click)="scrollToSection('testimonials')">Témoignages</a>
+    <a class="nav-link" (click)="scrollToSection('faq')">FAQ</a>
+  </div>
+  <div class="nav-actions">
+    <a class="btn-nav-ghost" routerLink="/login">Se connecter</a>
+    <button class="btn-nav-primary" (click)="scrollToSection('signup')">Commencer →</button>
+  </div>
+  <button class="nav-mobile-btn" type="button" aria-label="Ouvrir le menu" (click)="toggleMobileMenu()">
+    {{ mobileMenuOpen() ? '×' : '☰' }}
+  </button>
+</nav>
+
+<!-- ══════════ HERO ══════════ -->
+<section class="hero">
+  <div class="hero-bg-blob blob1"></div>
+  <div class="hero-bg-blob blob2"></div>
+  <div class="hero-bg-blob blob3"></div>
+  <div class="hero-grid">
+    <div class="hero-left">
+      <div class="hero-badge">
+        <span class="hero-badge-dot"></span>
+        🚀 La plateforme LMS nouvelle génération
+      </div>
+      <h1 class="hero-title">
+        Apprenez.<br>
+        Créez.<br>
+        <span class="hero-title-grad">Décolez.</span>
+      </h1>
+      <p class="hero-sub">
+        <strong>EmoClass</strong> réunit étudiants passionnés, formateurs experts et administrateurs dans un écosystème pédagogique complet. Cours en vidéo, quiz, lives, certifications — tout est là.
+      </p>
+      <div class="hero-cta-row">
+        <button class="btn-hero-primary" (click)="scrollToSection('signup')">
+          ✨ Créer mon compte gratuit
+        </button>
+        <button class="btn-hero-outline" (click)="scrollToSection('courses')">
+          ▶ Voir les cours
+        </button>
+      </div>
+      <div class="hero-trust">
+        <div class="hero-avatars">
+          <div class="hero-av" style="background:linear-gradient(135deg,#7C3AED,#A78BFA)">AM</div>
+          <div class="hero-av" style="background:linear-gradient(135deg,#059669,#34D399)">ND</div>
+          <div class="hero-av" style="background:linear-gradient(135deg,#0284C7,#38BDF8)">RB</div>
+          <div class="hero-av" style="background:linear-gradient(135deg,#D97706,#FCD34D)">KY</div>
+          <div class="hero-av" style="background:linear-gradient(135deg,#DB2777,#F472B6)">+</div>
+        </div>
+        <div>
+          <div class="hero-stars">⭐⭐⭐⭐⭐</div>
+          <span><strong style="color:var(--txt)">3 208</strong> apprenants · Note moyenne <strong style="color:var(--txt)">4.8/5</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-right">
+      <!-- Carte principale -->
+      <div class="hero-mockup-main">
+        <div class="mock-header">
+          <div class="mock-av" style="background:linear-gradient(135deg,#7C3AED,#A78BFA)">AM</div>
+          <div>
+            <div class="mock-title">Amira Mansouri</div>
+            <div class="mock-sub">🎓 Étudiante · Niveau 7 · 73 400 XP</div>
+          </div>
+        </div>
+        <div class="mock-prog-label"><span style="font-size:12px;color:var(--muted)">UX/UI Design Avancé</span><strong style="color:#7C3AED;font-size:12px">46%</strong></div>
+        <div class="mock-prog-bar"><div class="mock-prog-fill" style="width:46%;transition:width 1.5s ease;"></div></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:5px;">Prochain : Wireframing Avancé · 13 leçons restantes</div>
+        <div class="mock-chips">
+          <span class="mock-chip" style="background:#EDE9FE;color:#7C3AED">📚 4 cours</span>
+          <span class="mock-chip" style="background:#D1FAE5;color:#059669">🏆 2 certifs</span>
+          <span class="mock-chip" style="background:#FEF3C7;color:#D97706">🥇 5 badges</span>
+        </div>
+      </div>
+
+      <!-- Carte flottante 1 — Live -->
+      <div class="hero-card-float hcf1">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+          <span style="font-size:20px;">🔴</span>
+          <div>
+            <div style="font-size:12px;font-weight:700;color:var(--txt)">Live en cours</div>
+            <div style="font-size:10px;color:var(--muted)">UX/UI — Live Figma</div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">👥 42 participants connectés</div>
+        <button style="width:100%;padding:7px;border-radius:99px;background:linear-gradient(135deg,#7C3AED,#0D9488);color:#fff;border:none;font-size:11px;font-weight:700;cursor:pointer;" (click)="showToast('🔴 Rejoindre le live !')">Rejoindre →</button>
+      </div>
+
+      <!-- Carte flottante 2 — Score -->
+      <div class="hero-card-float hcf2">
+        <div style="text-align:center;">
+          <div style="font-size:28px;margin-bottom:4px;">🏆</div>
+          <div style="font-family:Poppins,sans-serif;font-size:24px;font-weight:900;color:#7C3AED">94/100</div>
+          <div style="font-size:11px;color:var(--muted)">Quiz Wireframing</div>
+          <span style="display:inline-block;margin-top:6px;padding:3px 10px;border-radius:99px;background:#D1FAE5;color:#059669;font-size:10px;font-weight:700">✅ Certifié</span>
+        </div>
+      </div>
+
+      <!-- Carte flottante 3 — Formateur -->
+      <div class="hero-card-float hcf3">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#0284C7,#38BDF8);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;">KB</div>
+          <div>
+            <div style="font-size:11px;font-weight:700;color:var(--txt)">Karim Benzali</div>
+            <div style="font-size:9px;color:var(--muted)">Formateur UX/UI</div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--muted)">⭐ 4.9 · 1 240 étudiants</div>
+        <div style="font-size:11px;color:#059669;font-weight:600;margin-top:3px;">💰 +1 230€ ce mois</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ STATS BAND ══════════ -->
+<div class="stats-band">
+  <div class="stats-band-inner">
+    <div class="stat-item reveal">
+      <div class="stat-num" id="s1">3 208</div>
+      <div class="stat-lbl">Apprenants actifs</div>
+    </div>
+    <div class="stat-item reveal">
+      <div class="stat-num" id="s2">47</div>
+      <div class="stat-lbl">Cours de qualité</div>
+    </div>
+    <div class="stat-item reveal">
+      <div class="stat-num" id="s3">312</div>
+      <div class="stat-lbl">Certificats délivrés</div>
+    </div>
+    <div class="stat-item reveal">
+      <div class="stat-num" id="s4">4.8★</div>
+      <div class="stat-lbl">Note moyenne des cours</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 3 PERSONAS ══════════ -->
+<div id="features" style="padding:90px 5%;max-width:1200px;margin:0 auto;">
+  <div class="reveal" style="text-align:center;margin-bottom:0;">
+    <div class="section-badge" style="background:#EDE9FE;color:#7C3AED;margin:0 auto 14px;">✨ Un espace pour chacun</div>
+    <h2 class="section-title" style="text-align:center;margin-bottom:12px;">Conçu pour vous,<br><span style="background:linear-gradient(135deg,#7C3AED,#0D9488);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">quel que soit votre rôle</span></h2>
+    <p class="section-sub" style="margin:0 auto;text-align:center;">Étudiant, formateur ou administrateur — EmoClass s'adapte à vos besoins avec un espace dédié, pensé jusqu'au dernier détail.</p>
+  </div>
+
+  <div class="personas-grid reveal">
+    <!-- ÉTUDIANT -->
+    <div class="persona-card student">
+      <span class="persona-emoji">🎓</span>
+      <div class="persona-title">Étudiant</div>
+      <p class="persona-desc">Progresse à ton rythme avec des cours vidéo HD, des quiz interactifs, des sessions live et un système de gamification qui rend l'apprentissage addictif.</p>
+      <div class="persona-features">
+        <div class="pf-item"><span class="pf-check">✓</span>Tableau de bord personnalisé & XP</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Cours vidéo + PDF + quiz intégrés</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Sessions live & enregistrements</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Badges de progression & certificats</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Forum de discussion par cours</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Messagerie privée avec formateurs</div>
+      </div>
+      <a class="persona-cta" [routerLink]="['/register']" [queryParams]="{ role: 'student' }">Je m'inscris comme étudiant →</a>
+    </div>
+
+    <!-- FORMATEUR -->
+    <div class="persona-card trainer">
+      <span class="persona-emoji" style="animation-delay:.3s">🧑‍🏫</span>
+      <div class="persona-title">Formateur</div>
+      <p class="persona-desc">Crée et monétise tes formations avec un studio complet : chapitres vidéo, quiz automatiques, lives, suivi en temps réel de tes étudiants.</p>
+      <div class="persona-features">
+        <div class="pf-item"><span class="pf-check">✓</span>Créateur de cours intuitif (drag & drop)</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Upload vidéo MP4, PDF, DOCX</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Quiz & devoirs avec correction auto</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Suivi avancement de chaque étudiant</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Planning lives & séminaires</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Tableau de bord revenus & stats</div>
+      </div>
+      <a class="persona-cta" [routerLink]="['/register']" [queryParams]="{ role: 'trainer' }">Devenir formateur →</a>
+    </div>
+
+    <!-- ADMIN -->
+    <div class="persona-card admin">
+      <span class="persona-emoji" style="animation-delay:.6s">🛡️</span>
+      <div class="persona-title">Administrateur</div>
+      <p class="persona-desc">Pilotez toute la plateforme depuis un cockpit ultra-complet : utilisateurs, cours, revenus, logs système, sauvegardes et configuration avancée.</p>
+      <div class="persona-features">
+        <div class="pf-item"><span class="pf-check">✓</span>Dashboard analytics temps réel</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Gestion utilisateurs & rôles (JWT)</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Validation cours & modération avis</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Rapports PDF/CSV automatiques</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Logs système & monitoring</div>
+        <div class="pf-item"><span class="pf-check">✓</span>Sauvegardes & config SMTP</div>
+      </div>
+      <a class="persona-cta" [routerLink]="['/login']" [queryParams]="{ role: 'admin' }">Accès administrateur →</a>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ FEATURES GRID ══════════ -->
+<div class="features-wrap">
+  <div style="max-width:1200px;margin:0 auto;text-align:center;">
+    <div class="reveal">
+      <div class="section-badge" style="background:#CCFBF1;color:#0D9488;display:inline-flex;margin:0 auto 14px;">🚀 Tout ce dont vous avez besoin</div>
+      <h2 class="section-title">Des fonctionnalités<br><span style="background:linear-gradient(135deg,#0D9488,#4F46E5);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">pensées pour l'excellence</span></h2>
+    </div>
+    <div class="features-grid reveal">
+      <div class="feat-card" style="--fc1:#7C3AED;--fc2:#A78BFA" (click)="showToast('🎬 Cours vidéo HD')">
+        <span class="feat-ico">🎬</span>
+        <div class="feat-title">Cours Vidéo HD</div>
+        <div class="feat-desc">Lecteur intégré avec reprise automatique, sous-titres, vitesse variable. Upload MP4 avec CDN pour une diffusion rapide.</div>
+        <span class="feat-tag" style="background:#EDE9FE;color:#7C3AED">Étudiant & Formateur</span>
+      </div>
+      <div class="feat-card" style="--fc1:#0D9488;--fc2:#2DD4BF" (click)="showToast('📝 Quiz interactifs')">
+        <span class="feat-ico" style="animation-delay:.2s">📝</span>
+        <div class="feat-title">Quiz & Examens</div>
+        <div class="feat-desc">QCM, vrai/faux, devoirs libres. Correction automatique, minuteur, résultats immédiats et statistiques détaillées.</div>
+        <span class="feat-tag" style="background:#CCFBF1;color:#0D9488">Pédagogie avancée</span>
+      </div>
+      <div class="feat-card" style="--fc1:#4F46E5;--fc2:#818CF8" (click)="showToast('🔴 Sessions live')">
+        <span class="feat-ico" style="animation-delay:.4s">🔴</span>
+        <div class="feat-title">Sessions Live</div>
+        <div class="feat-desc">Cours en direct, chat temps réel, partage d'écran, sondages instantanés et enregistrement automatique des sessions.</div>
+        <span class="feat-tag" style="background:#E0E7FF;color:#4F46E5">Interactif</span>
+      </div>
+      <div class="feat-card" style="--fc1:#DB2777;--fc2:#F472B6" (click)="showToast('🏆 Gamification')">
+        <span class="feat-ico" style="animation-delay:.1s">🏆</span>
+        <div class="feat-title">Gamification & XP</div>
+        <div class="feat-desc">Système de points d'expérience, badges automatiques, niveaux de progression et certificats numériques signés.</div>
+        <span class="feat-tag" style="background:#FCE7F3;color:#DB2777">Motivation</span>
+      </div>
+      <div class="feat-card" style="--fc1:#D97706;--fc2:#FCD34D" (click)="showToast('📊 Analytics')">
+        <span class="feat-ico" style="animation-delay:.3s">📊</span>
+        <div class="feat-title">Analytics Avancés</div>
+        <div class="feat-desc">Tableaux de bord en temps réel, rapports de progression, analyse des revenus, heatmaps d'activité et exports PDF/CSV.</div>
+        <span class="feat-tag" style="background:#FEF3C7;color:#D97706">Admin & Formateur</span>
+      </div>
+      <div class="feat-card" style="--fc1:#059669;--fc2:#34D399" (click)="showToast('💬 Forum & Messages')">
+        <span class="feat-ico" style="animation-delay:.5s">💬</span>
+        <div class="feat-title">Forum & Messagerie</div>
+        <div class="feat-desc">Forum par cours, fils de discussion, messagerie privée formateur-étudiant, notifications temps réel et historique complet.</div>
+        <span class="feat-tag" style="background:#D1FAE5;color:#059669">Communauté</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ COURS SHOWCASE ══════════ -->
+<div class="courses-wrap" id="courses">
+  <div class="reveal" style="text-align:center;">
+    <div class="section-badge" style="background:#FEF3C7;color:#D97706;display:inline-flex;margin:0 auto 14px;">🔥 Cours populaires</div>
+    <h2 class="section-title" style="text-align:center;">Explorez notre catalogue<br><span style="background:linear-gradient(135deg,#D97706,#DB2777);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">de formations premium</span></h2>
+  </div>
+  <div class="courses-scroll reveal">
+    <div class="course-card" (click)="showToast('📚 UX/UI Design Avancé')">
+      <div class="cc-cover" style="background:linear-gradient(135deg,#EDE9FE,#DDD6FE)">
+        💡
+        <span class="cc-badge" style="background:#7C3AED;color:#fff;">Bestseller</span>
+      </div>
+      <div class="cc-body">
+        <div class="cc-cat" style="color:#7C3AED">IT & SOFTWARE</div>
+        <div class="cc-title">UX/UI Design Avancé</div>
+        <div class="cc-meta">👨‍🏫 Karim Benzali · 24 leçons · Intermédiaire</div>
+        <div class="cc-footer">
+          <div class="cc-price">49€</div>
+          <div class="cc-rating"><span style="color:#F59E0B">⭐</span> 4.9 <span style="color:#D1D5DB">(312)</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="course-card" (click)="showToast('📚 Figma Masterclass')">
+      <div class="cc-cover" style="background:linear-gradient(135deg,#CCFBF1,#A7F3D0)">
+        🖥️
+        <span class="cc-badge" style="background:#0D9488;color:#fff;">Nouveau</span>
+      </div>
+      <div class="cc-body">
+        <div class="cc-cat" style="color:#0D9488">DESIGN</div>
+        <div class="cc-title">Figma Masterclass</div>
+        <div class="cc-meta">👨‍🏫 Karim Benzali · 20 leçons · Débutant</div>
+        <div class="cc-footer">
+          <div class="cc-price">39€</div>
+          <div class="cc-rating"><span style="color:#F59E0B">⭐</span> 4.8 <span style="color:#D1D5DB">(198)</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="course-card" (click)="showToast('📚 Motion Design CSS')">
+      <div class="cc-cover" style="background:linear-gradient(135deg,#FEF3C7,#FDE68A)">
+        🎬
+      </div>
+      <div class="cc-body">
+        <div class="cc-cat" style="color:#D97706">DEV WEB</div>
+        <div class="cc-title">Motion Design CSS</div>
+        <div class="cc-meta">👨‍🏫 Leila Benhamed · 18 leçons · Avancé</div>
+        <div class="cc-footer">
+          <div class="cc-price">45€</div>
+          <div class="cc-rating"><span style="color:#F59E0B">⭐</span> 4.7 <span style="color:#D1D5DB">(156)</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="course-card" (click)="showToast('📚 Fondamentaux UX')">
+      <div class="cc-cover" style="background:linear-gradient(135deg,#E0F2FE,#BAE6FD)">
+        🎨
+        <span class="cc-badge" style="background:#0284C7;color:#fff;">Gratuit →</span>
+      </div>
+      <div class="cc-body">
+        <div class="cc-cat" style="color:#0284C7">DESIGN</div>
+        <div class="cc-title">Fondamentaux UX Design</div>
+        <div class="cc-meta">👨‍🏫 Karim Benzali · 16 leçons · Débutant</div>
+        <div class="cc-footer">
+          <div class="cc-price" style="color:#0284C7">Gratuit</div>
+          <div class="cc-rating"><span style="color:#F59E0B">⭐</span> 4.7 <span style="color:#D1D5DB">(521)</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="text-align:center;margin-top:36px;">
+    <button style="padding:14px 36px;border-radius:99px;background:transparent;border:2px solid rgba(124,58,237,.25);color:#7C3AED;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;" (click)="showToast('📚 Voir tout le catalogue')">Voir tous les cours →</button>
+  </div>
+</div>
+
+<!-- ══════════ TESTIMONIALS ══════════ -->
+<div class="testimonials-wrap" id="testimonials">
+  <div style="max-width:1200px;margin:0 auto;text-align:center;">
+    <div class="reveal">
+      <div class="section-badge" style="background:#D1FAE5;color:#059669;display:inline-flex;margin:0 auto 14px;">💬 Ils nous font confiance</div>
+      <h2 class="section-title">Ce qu'ils disent<br><span style="background:linear-gradient(135deg,#059669,#7C3AED);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">de EmoClass</span></h2>
+    </div>
+    <div class="testi-grid reveal">
+      <div class="testi-card">
+        <div class="quote-mark">"</div>
+        <div class="testi-stars">⭐⭐⭐⭐⭐</div>
+        <p class="testi-text">"Cours <strong>exceptionnel</strong> ! Karim explique avec une clarté remarquable. Les exercices pratiques sont très bien pensés. J'ai décroché mon premier poste en UX/UI grâce à EmoClass."</p>
+        <div class="testi-author">
+          <div class="testi-av" style="background:linear-gradient(135deg,#DB2777,#F472B6)">AM</div>
+          <div><div class="testi-name">Amira Mansouri</div><div class="testi-role">🎓 Étudiante · UX/UI Designer</div></div>
+        </div>
+      </div>
+      <div class="testi-card">
+        <div class="quote-mark">"</div>
+        <div class="testi-stars">⭐⭐⭐⭐⭐</div>
+        <p class="testi-text">"En tant que formateur, la plateforme est un <strong>vrai game-changer</strong>. Je gère mes cours, mes étudiants et mes revenus depuis un seul endroit. Le tableau de bord stats est bluffant."</p>
+        <div class="testi-author">
+          <div class="testi-av" style="background:linear-gradient(135deg,#0284C7,#38BDF8)">KB</div>
+          <div><div class="testi-name">Karim Benzali</div><div class="testi-role">🧑‍🏫 Formateur UX/UI · 1 240 étudiants</div></div>
+        </div>
+      </div>
+      <div class="testi-card">
+        <div class="quote-mark">"</div>
+        <div class="testi-stars">⭐⭐⭐⭐⭐</div>
+        <p class="testi-text">"Les <strong>sessions live</strong> avec Karim sont incroyables. On peut poser des questions en temps réel et les enregistrements sont disponibles juste après. Le système de certifs PDF est top."</p>
+        <div class="testi-author">
+          <div class="testi-av" style="background:linear-gradient(135deg,#059669,#34D399)">ND</div>
+          <div><div class="testi-name">Nadia Drissi</div><div class="testi-role">🎓 Étudiante · Figma Masterclass</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PRICING ══════════ -->
+<div class="pricing-wrap" id="pricing">
+  <div style="max-width:1200px;margin:0 auto;text-align:center;">
+    <div class="reveal">
+      <div class="section-badge" style="background:#EDE9FE;color:#7C3AED;display:inline-flex;margin:0 auto 14px;">💎 Tarifs simples</div>
+      <h2 class="section-title">Commencez <span style="background:linear-gradient(135deg,#7C3AED,#0D9488);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">gratuitement,</span><br>évoluez à votre rythme</h2>
+      <p class="section-sub" style="margin:0 auto 0;text-align:center;">Pas de frais cachés. Annulez à tout moment.</p>
+    </div>
+    <div class="pricing-grid reveal">
+      <!-- FREE -->
+      <div class="price-card">
+        <div class="price-name">Découverte</div>
+        <div class="price-val">0€<span>/mois</span></div>
+        <div class="price-period">Accès à vie · Aucune CB requise</div>
+        <div class="price-features">
+          <div class="pf"><span class="pf-ok">✓</span>Accès aux cours gratuits</div>
+          <div class="pf"><span class="pf-ok">✓</span>Forum de discussion</div>
+          <div class="pf"><span class="pf-ok">✓</span>Quiz basiques</div>
+          <div class="pf"><span class="pf-ok">✓</span>Profil étudiant</div>
+          <div class="pf"><span class="pf-no">✕</span>Cours premium</div>
+          <div class="pf"><span class="pf-no">✕</span>Certificats</div>
+          <div class="pf"><span class="pf-no">✕</span>Sessions live</div>
+        </div>
+        <button class="btn-price btn-price-outline" (click)="scrollToSection('signup')">Commencer gratuitement</button>
+      </div>
+
+      <!-- PRO -->
+      <div class="price-card popular">
+        <div class="popular-badge">⭐ Le plus populaire</div>
+        <div class="price-name">Apprenant Pro</div>
+        <div class="price-val">29€<span>/mois</span></div>
+        <div class="price-period">ou 249€/an · Économisez 28%</div>
+        <div class="price-features">
+          <div class="pf"><span class="pf-ok">✓</span>Tous les cours (accès illimité)</div>
+          <div class="pf"><span class="pf-ok">✓</span>Sessions live + enregistrements</div>
+          <div class="pf"><span class="pf-ok">✓</span>Quiz avancés & examens</div>
+          <div class="pf"><span class="pf-ok">✓</span>Certificats numériques signés</div>
+          <div class="pf"><span class="pf-ok">✓</span>Messagerie directe formateurs</div>
+          <div class="pf"><span class="pf-ok">✓</span>Badges & gamification XP</div>
+          <div class="pf"><span class="pf-ok">✓</span>Support prioritaire 48h</div>
+        </div>
+        <button class="btn-price btn-price-primary" (click)="scrollToSection('signup')">Commencer l'essai 7 jours →</button>
+      </div>
+
+      <!-- FORMATEUR -->
+      <div class="price-card">
+        <div class="price-name">Formateur</div>
+        <div class="price-val">0€<span>+ commission</span></div>
+        <div class="price-period">15% de commission sur vos ventes</div>
+        <div class="price-features">
+          <div class="pf"><span class="pf-ok">✓</span>Studio de création illimité</div>
+          <div class="pf"><span class="pf-ok">✓</span>Upload vidéo HD (illimité)</div>
+          <div class="pf"><span class="pf-ok">✓</span>Quiz, devoirs, examens</div>
+          <div class="pf"><span class="pf-ok">✓</span>Planning lives & séminaires</div>
+          <div class="pf"><span class="pf-ok">✓</span>Analytics & revenus temps réel</div>
+          <div class="pf"><span class="pf-ok">✓</span>Page formateur publique</div>
+          <div class="pf"><span class="pf-ok">✓</span>Paiement mensuel automatique</div>
+        </div>
+        <button class="btn-price btn-price-outline" (click)="scrollToSection('signup')">Devenir formateur →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ACC?S AUX ESPACES -->
+<section class="signup-section" id="signup">
+  <div class="signup-bg-circle sc1"></div>
+  <div class="signup-bg-circle sc2"></div>
+  <div class="signup-bg-circle sc3"></div>
+  <div class="signup-inner reveal">
+    <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);border-radius:99px;padding:6px 16px;font-size:12px;font-weight:700;color:rgba(255,255,255,.8);margin-bottom:20px;">
+      🎓 Un espace adapté à chaque profil
+    </div>
+    <h2 class="signup-title">Choisissez votre <span style="background:linear-gradient(135deg,#A78BFA,#2DD4BF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">espace</span></h2>
+    <p class="signup-sub">Créez un compte étudiant ou formateur, ou connectez-vous à votre compte administrateur.</p>
+
+    <div class="signup-role-grid">
+      <article class="signup-role-card">
+        <span class="persona-emoji">🎓</span>
+        <h3>Étudiant</h3>
+        <p>Inscrivez-vous pour suivre des cours, progresser et obtenir vos certifications.</p>
+        <a class="btn-signup" [routerLink]="['/register']" [queryParams]="{ role: 'student' }">Créer un compte étudiant →</a>
+        <a class="signup-role-login" [routerLink]="['/login']" [queryParams]="{ role: 'student' }">Déjà inscrit ? Se connecter</a>
+      </article>
+      <article class="signup-role-card">
+        <span class="persona-emoji">🧑‍🏫</span>
+        <h3>Formateur</h3>
+        <p>Créez vos formations et accompagnez les apprenants dans leur parcours.</p>
+        <a class="btn-signup" [routerLink]="['/register']" [queryParams]="{ role: 'trainer' }">Créer un compte formateur →</a>
+        <a class="signup-role-login" [routerLink]="['/login']" [queryParams]="{ role: 'trainer' }">Déjà inscrit ? Se connecter</a>
+      </article>
+      <article class="signup-role-card">
+        <span class="persona-emoji">🛡️</span>
+        <h3>Administrateur</h3>
+        <p>L’accès administrateur est réservé aux comptes créés par l’équipe de la plateforme.</p>
+        <a class="btn-signup" [routerLink]="['/login']" [queryParams]="{ role: 'admin' }">Connexion administrateur →</a>
+      </article>
+    </div>
+
+    <div class="signup-trust">
+      <div class="st-item">🔒 Connexion sécurisée</div>
+      <div class="st-item">✅ Espaces personnalisés</div>
+      <div class="st-item">📚 Apprentissage à votre rythme</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ FAQ ══════════ -->
+<div class="faq-wrap" id="faq">
+  <div class="reveal" style="text-align:center;">
+    <div class="section-badge" style="background:#EDE9FE;color:#7C3AED;display:inline-flex;margin:0 auto 14px;">❓ Questions fréquentes</div>
+    <h2 class="section-title" style="text-align:center;">Tout ce que vous<br>voulez savoir</h2>
+  </div>
+  <div class="faq-list reveal">
+    <div class="faq-item">
+      <div class="faq-q" (click)="toggleFaq($event)"><span>Comment fonctionne l'accès aux cours ?</span><span class="faq-icon">+</span></div>
+      <div class="faq-a"><div class="faq-a-inner">Après inscription, vous accédez immédiatement aux cours gratuits. Pour les cours premium, il suffit d'un paiement unique ou d'un abonnement mensuel. L'accès est disponible 24h/24 depuis tous vos appareils.</div></div>
+    </div>
+    <div class="faq-item">
+      <div class="faq-q" (click)="toggleFaq($event)"><span>Comment devenir formateur sur EmoClass ?</span><span class="faq-icon">+</span></div>
+      <div class="faq-a"><div class="faq-a-inner">Créez votre compte, sélectionnez le rôle "Formateur" et soumettez votre profil. Notre équipe valide les candidatures sous 24-48h. Vous pourrez ensuite créer vos cours avec notre studio intuitif et commencer à vendre dès la validation.</div></div>
+    </div>
+    <div class="faq-item">
+      <div class="faq-q" (click)="toggleFaq($event)"><span>Les certificats sont-ils reconnus ?</span><span class="faq-icon">+</span></div>
+      <div class="faq-a"><div class="faq-a-inner">Nos certificats sont signés numériquement avec un QR code de vérification. Ils sont générés en PDF haute qualité avec votre nom, le cours complété et la date. Partageable sur LinkedIn et dans votre CV.</div></div>
+    </div>
+    <div class="faq-item">
+      <div class="faq-q" (click)="toggleFaq($event)"><span>Y a-t-il un remboursement possible ?</span><span class="faq-icon">+</span></div>
+      <div class="faq-a"><div class="faq-a-inner">Oui, nous offrons une garantie satisfait ou remboursé de 14 jours sans question. Si vous n'êtes pas satisfait d'un cours premium, contactez notre support et nous procédons au remboursement immédiatement.</div></div>
+    </div>
+    <div class="faq-item">
+      <div class="faq-q" (click)="toggleFaq($event)"><span>Puis-je accéder depuis mobile et tablette ?</span><span class="faq-icon">+</span></div>
+      <div class="faq-a"><div class="faq-a-inner">Absolument ! EmoClass est entièrement responsive et fonctionne sur tous les appareils (mobile, tablette, desktop). Compatible Chrome, Firefox, Safari et Edge. Vos progressions sont synchronisées en temps réel.</div></div>
+    </div>
+    <div class="faq-item">
+      <div class="faq-q" (click)="toggleFaq($event)"><span>Comment fonctionne le paiement des formateurs ?</span><span class="faq-icon">+</span></div>
+      <div class="faq-a"><div class="faq-a-inner">Les formateurs reçoivent 85% des revenus générés par leurs cours (15% de commission pour la plateforme). Le paiement est effectué mensuellement par virement, dès que le seuil de 50€ est atteint.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ FOOTER ══════════ -->
+<footer class="footer">
+  <div class="footer-grid">
+    <div>
+      <div class="footer-logo-text">🎓 EmoClass</div>
+      <p class="footer-about">La plateforme de formation en ligne nouvelle génération pour les créatifs, les développeurs et tous ceux qui veulent apprendre différemment.</p>
+      <div class="footer-social">
+        <div class="footer-social-btn" (click)="showToast('🐦 Twitter/X')">𝕏</div>
+        <div class="footer-social-btn" (click)="showToast('💼 LinkedIn')">in</div>
+        <div class="footer-social-btn" (click)="showToast('📸 Instagram')">◻</div>
+        <div class="footer-social-btn" (click)="showToast('🎬 YouTube')">▶</div>
+      </div>
+    </div>
+    <div>
+      <div class="footer-col-title">Plateforme</div>
+      <a class="footer-link" (click)="showToast('📚 Catalogue')">Catalogue de cours</a>
+      <a class="footer-link" (click)="showToast('🧑‍🏫 Formateurs')">Nos formateurs</a>
+      <a class="footer-link" (click)="scrollToSection('pricing')">Tarifs</a>
+      <a class="footer-link" (click)="showToast('📜 Certifications')">Certifications</a>
+      <a class="footer-link" (click)="showToast('🎓 Pour les entreprises')">Entreprises</a>
+    </div>
+    <div>
+      <div class="footer-col-title">Ressources</div>
+      <a class="footer-link" (click)="showToast('📖 Blog')">Blog & Actualités</a>
+      <a class="footer-link" (click)="showToast('📘 Documentation')">Documentation</a>
+      <a class="footer-link" (click)="showToast('❓ Centre d aide')">Centre d'aide</a>
+      <a class="footer-link" (click)="showToast('🤝 Partenaires')">Partenaires</a>
+      <a class="footer-link" (click)="showToast('📞 Contact')">Nous contacter</a>
+    </div>
+    <div>
+      <div class="footer-col-title">Légal</div>
+      <a class="footer-link" (click)="showToast('📄 CGU')">Conditions d'utilisation</a>
+      <a class="footer-link" (click)="showToast('🔒 RGPD')">Politique de confidentialité</a>
+      <a class="footer-link" (click)="showToast('🍪 Cookies')">Gestion des cookies</a>
+      <a class="footer-link" (click)="showToast('📋 Mentions légales')">Mentions légales</a>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2026 EmoClass · Tous droits réservés · Fait avec 💜 pour les apprenants</span>
+    <div class="footer-badges">
+      <span class="footer-badge">🔒 SSL</span>
+      <span class="footer-badge">✅ RGPD</span>
+      <span class="footer-badge">🏆 Certifié</span>
+    </div>
+  </div>
+</footer>
+
+
+
+  <div class="toast" [class.show]="toast()" role="status" aria-live="polite">{{ toast() }}</div>
+</div>

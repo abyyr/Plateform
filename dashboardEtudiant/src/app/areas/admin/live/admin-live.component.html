@@ -1,0 +1,27 @@
+<header class="page-header admin-header"><div><h1>🎥 Sessions live</h1><p>{{ service.total() }} session(s) · supervision des visioconférences</p></div><label class="search-bar"><input placeholder="Rechercher un titre…" [value]="search()" (input)="onSearch($any($event.target).value)"/></label><button class="icon-btn" type="button">🔔</button></header>
+<main class="page-content">
+  <section class="card card-p"><div class="tab-bar">@for (t of tabs; track t.id) {<button type="button" class="tab-item" [class.active]="tab()===t.id" (click)="setTab(t.id)">{{ t.label }}</button>}</div>
+    <div class="filters"><label>Cours<select [value]="courseFilter()" (change)="setCourse($any($event.target).value)"><option value="">Tous les cours</option>@for (c of courses(); track c.id) {<option [value]="c.id">{{ c.title }}</option>}</select></label></div></section>
+  @if (notice(); as n) { <div class="notice" [class.ok]="n.kind==='ok'" [class.err]="n.kind==='err'" [attr.role]="n.kind==='err' ? 'alert' : 'status'">{{ n.text }}</div> }
+  <section class="card">
+    @if (service.loading()) { <p class="state" aria-busy="true">Chargement…</p> }
+    @else if (service.error()) { <div class="state"><p role="alert">{{ service.error() }}</p><button type="button" class="btn btn-admin-ghost" (click)="reload()">Réessayer</button></div> }
+    @else if (service.items().length === 0) { <p class="state">Aucune session ne correspond à ces filtres.</p> }
+    @else {
+    <div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>Session</th><th>Cours</th><th>Formateur</th><th>Date</th><th>Statut</th><th>En ligne</th><th>Actions</th></tr></thead><tbody>
+      @for (s of service.items(); track s.id) {<tr><td><strong>{{ s.title }}</strong></td><td>{{ s.course.title }}</td><td>{{ s.trainer.name }}</td><td>{{ s.scheduledAt | date:'dd/MM/yyyy HH:mm' }}</td>
+        <td><span class="pill" [class.pill-green]="s.status==='live'" [class.pill-orange]="s.status==='scheduled'" [class.pill-red]="s.status==='cancelled'">{{ labels[s.status] }}</span></td><td>{{ s.status==='live' ? s.participantCount : '—' }}</td>
+        <td class="row-actions">
+          @if (s.status==='live') { <a class="btn btn-admin-ghost" [routerLink]="['/live', s.id]">Observer</a> }
+          @if (s.status==='live' || s.status==='ended') { <button type="button" class="btn btn-admin-ghost" (click)="participantsFor.set(s)">Participants</button> }
+          @if (s.status==='scheduled') {
+            @if (confirmCancelId()===s.id) { <button type="button" class="btn btn-admin-ghost danger" [disabled]="busyId()===s.id" (click)="cancel(s)">Confirmer l'annulation</button><button type="button" class="btn btn-admin-ghost" (click)="confirmCancelId.set(null)">Non</button> }
+            @else { <button type="button" class="btn btn-admin-ghost" (click)="confirmCancelId.set(s.id)">Annuler</button> }
+          }
+        </td></tr>}
+    </tbody></table></div>
+    <div class="pager"><button type="button" [disabled]="page()<=1" (click)="goToPage(page()-1)">←</button><span>Page {{ page() }} / {{ service.totalPages() || 1 }}</span><button type="button" [disabled]="page()>=service.totalPages()" (click)="goToPage(page()+1)">→</button></div>
+    }
+  </section>
+</main>
+@if (participantsFor(); as s) { <app-live-participants-dialog [session]="s" (closed)="participantsFor.set(null)" /> }

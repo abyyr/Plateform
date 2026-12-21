@@ -1,64 +1,107 @@
 <header class="hdr">
-  <div class="hdr-left"><h1>Bonjour, Amira 👋</h1><p>Lundi 16 mars 2026 — Continue comme ça, tu es sur la bonne voie !</p></div>
-  <label class="search"><svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input [value]="search()" (input)="search.set($any($event.target).value)" placeholder="Rechercher..."/></label>
+  <div class="hdr-left">
+    <h1>Bonjour, {{ currentUser()?.firstName ?? currentUser()?.name ?? 'Étudiant' }} 👋</h1>
+    @if (dashboard(); as data) { <p>{{ data.displayDate | date:'fullDate' }} — Votre progression est synchronisée avec la plateforme.</p> }
+  </div>
+  <label class="search" title="La recherche du tableau de bord n’est pas prise en charge par l’API">
+    <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+    <input placeholder="Recherche indisponible" disabled />
+  </label>
   <button class="ibtn" type="button" aria-label="Notifications"><span class="ndot"></span>🔔</button>
-  <a class="hdr-av" routerLink="/student/profile">AM</a>
+  <a class="hdr-av" routerLink="/student/profile">{{ (currentUser()?.firstName?.[0] ?? '') + (currentUser()?.lastName?.[0] ?? '') }}</a>
 </header>
 
 <main class="content">
   <div class="lc">
     <section class="hero fu">
-      <div class="hero-txt"><h2>Prête à apprendre, Amira ?</h2><p>Tu as 3 cours à poursuivre aujourd’hui. Ta prochaine session commence à 10h30.</p><a class="hero-btn" routerLink="/student/my-courses">Continuer l’apprentissage →</a></div>
+      <div class="hero-txt">
+        <h2>Prêt à apprendre, {{ currentUser()?.firstName ?? 'étudiant' }} ?</h2>
+        <p>
+          @if (sessionsLoading()) { Chargement de votre prochaine session… }
+          @else if (sessionsError()) { {{ sessionsError() }} <button type="button" class="hero-btn" (click)="reloadUpcomingSession()">Réessayer</button> }
+          @else if (upcomingSession(); as session) { Prochaine session : {{ session.title }} · {{ session.startsAt | date:'short' }} }
+          @else { Aucune session à venir dans les 30 prochains jours. }
+        </p>
+        <a class="hero-btn" routerLink="/student/my-courses">Continuer l’apprentissage →</a>
+      </div>
       <span class="hero-emoji">🚀</span>
     </section>
 
-    <section class="stats">
-      @for(stat of stats; track stat.label) {
-        <article class="scard {{stat.tone}} fu"><div class="scard-ico">{{stat.icon}}</div><strong>{{stat.value}}</strong><span>{{stat.label}}</span></article>
-      }
-    </section>
+    @if (dashboardLoading()) {
+      <p class="dashboard-state" aria-busy="true">Chargement de votre tableau de bord…</p>
+    } @else if (dashboardError()) {
+      <div class="dashboard-state error" role="alert">{{ dashboardError() }} <button type="button" (click)="reloadDashboard()">Réessayer</button></div>
+    } @else if (dashboard(); as data) {
+      <section class="stats">
+        @for (stat of stats(); track stat.label) {
+          <article class="scard {{stat.tone}} fu"><div class="scard-ico">{{stat.icon}}</div><strong>{{stat.value}}</strong><span>{{stat.label}}</span></article>
+        }
+      </section>
 
-    <section>
-      <div class="sh"><h2 class="st">Cours en cours <span class="sc">3</span></h2><a class="sa" routerLink="/student/my-courses">Tout voir →</a></div>
-      <div class="course-grid">
-        @for(course of courses; track course.title) {
-          @if(search() === '' || course.title.toLowerCase().includes(search().toLowerCase())) {
-            <article class="course-card">
-              <div class="course-top" [style.background]="course.color">{{course.emoji}}</div>
-              <div class="course-body">
-                <h3>{{course.title}}</h3><p>{{course.teacher}}</p>
-                <div class="prog-row"><div class="prog"><span [style.width.%]="course.progress"></span></div><strong>{{course.progress}}%</strong></div>
-                <small>{{course.lessons}}</small>
-                <a class="course-link" routerLink="/student/my-courses">Continuer</a>
-              </div>
-            </article>
+      <section>
+        <div class="sh"><h2 class="st">Cours en cours <span class="sc">{{ data.courses.length }}</span></h2><a class="sa" routerLink="/student/my-courses">Tout voir →</a></div>
+        @if (data.courses.length === 0) {
+          <p class="dashboard-state">Aucun cours en cours.</p>
+        } @else {
+          <div class="course-grid">
+            @for (course of data.courses; track course.courseId; let i = $index) {
+              <article class="course-card">
+                <div class="course-top" [class.course-color-1]="i % 3 === 1" [class.course-color-2]="i % 3 === 2">🎓</div>
+                <div class="course-body">
+                  <h3>{{course.title}}</h3><p>{{course.trainerName}}</p>
+                  <div class="prog-row"><div class="prog"><span [style.width.%]="course.completionPercent"></span></div><strong>{{course.completionPercent}}%</strong></div>
+                  <small>{{course.completedLessons}} / {{course.totalLessons}} leçons terminées</small>
+                  <a class="course-link" routerLink="/student/my-courses">Continuer</a>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="card">
+        <div class="sh"><h2 class="st">Activité récente</h2></div>
+        @if (data.recentActivity.length === 0) {
+          <p class="dashboard-state">Aucune activité récente.</p>
+        } @else {
+          @for (activity of data.recentActivity; track activity.id) {
+            <div class="activity">
+              <div class="act-ico" [class.mint]="activity.type === 'lesson_completed'" [class.sky]="activity.type !== 'lesson_completed'">{{activity.type === 'lesson_completed' ? '✓' : activity.type === 'quiz_submitted' ? '⚡' : '🏆'}}</div>
+              <div><strong>{{activity.title}}</strong><small>{{activity.courseTitle ?? 'Plateforme'}} · {{activity.occurredAt | date:'short'}}</small></div>
+            </div>
           }
         }
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="sh"><h2 class="st">Activité récente</h2></div>
-      <div class="activity"><div class="act-ico mint">✓</div><div><strong>Leçon terminée : Introduction à l’UX</strong><small>UX/UI Design — Il y a 2 heures</small></div></div>
-      <div class="activity"><div class="act-ico sky">⚡</div><div><strong>+120 XP obtenus</strong><small>Quiz Wireframing — Hier</small></div></div>
-    </section>
+      </section>
+    }
   </div>
 
   <aside class="rc">
-    <section class="calendar">
-      <div class="sh"><h2 class="st">{{month()}}</h2></div>
-      <div class="dow"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
-      <div class="cal-grid">
-        @for(day of calendarDays; track $index) {
-          <button type="button" [class.today]="day === 16" [class.selected]="selectedDay() === day" [class.event]="[9,12,16,17,20,25].includes(day)" (click)="selectDay(day)">{{day}}</button>
-        }
-      </div>
-    </section>
-    <section class="card">
-      <div class="sh"><h2 class="st">Prochain objectif</h2></div>
-      <div class="goal-ring">68%</div>
-      <p>Atteindre le niveau 13</p>
-      <small>550 XP restants</small>
-    </section>
+    @if (dashboard(); as data) {
+      <section class="calendar">
+        <div class="sh"><h2 class="st">{{monthLabel()}}</h2></div>
+        <div class="dow"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+        <div class="cal-grid">
+          @for (cell of calendarDays(); track cell.key) {
+            @if (cell.day === null) { <span class="calendar-empty"></span> }
+            @else {
+              <button type="button" [class.today]="cell.key === data.displayDate" [class.selected]="selectedCalendarDate() === cell.key" [class.event]="cell.hasEvents" (click)="selectCalendarDate(cell.key)">{{cell.day}}</button>
+            }
+          }
+        </div>
+        <div class="calendar-events">
+          <strong>{{formatCalendarDate(selectedCalendarDate())}}</strong>
+          @if (selectedCalendarEvents().length === 0) { <small>Aucune session prévue.</small> }
+          @for (event of selectedCalendarEvents(); track event.id) {
+            <small>{{event.startsAt | date:'shortTime'}} · {{event.title}}</small>
+          }
+        </div>
+      </section>
+      <section class="card">
+        <div class="sh"><h2 class="st">Prochain objectif</h2></div>
+        <div class="goal-ring" [style.--goal-percent]="data.xpGoal.percent + '%'">{{data.xpGoal.percent}}%</div>
+        <p>Atteindre le niveau {{data.xpGoal.nextLevel}}</p>
+        <small>{{data.xpGoal.remainingXp | number}} XP restants</small>
+      </section>
+    }
   </aside>
 </main>

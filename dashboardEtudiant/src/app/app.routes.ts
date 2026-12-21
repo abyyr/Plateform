@@ -7,7 +7,12 @@ import { roleGuard } from './core/auth/role.guard';
 
 export const routes: Routes = [
   {
-    path: 'login',
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./features/landing/landing.component').then(m => m.LandingComponent),
+  },
+  {
+    path: '',
     component: AuthLayout,
     loadChildren: () => import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES),
   },
@@ -36,5 +41,11 @@ export const routes: Routes = [
       },
     ],
   },
-  { path: '**', redirectTo: 'login', pathMatch: 'full' },
+  {
+    // Salle de visioconférence plein écran, accessible à tout utilisateur connecté (l'accès à la session est contrôlé par l'API).
+    path: 'live/:id',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/live/live-room.component').then(m => m.LiveRoomComponent),
+  },
+  { path: '**', redirectTo: '', pathMatch: 'full' },
 ];

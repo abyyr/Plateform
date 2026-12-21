@@ -1,3 +1,52 @@
-<header class="page-header admin-header"><div><h1>📋 Inscriptions</h1><p>412 inscriptions ce mois · 12 en attente</p></div><label class="search-bar"><input placeholder="Rechercher…"/></label><button class="icon-btn" type="button">🔔</button></header>
-<main class="page-content"><div class="grid-4">@for(s of [{i:'📋',v:'412',l:'Ce mois'},{i:'⏳',v:'12',l:'En attente'},{i:'✅',v:'398',l:'Validées'},{i:'💰',v:'8',l:'Paiements hors ligne'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong class="s-val">{{s.v}}</strong><small>{{s.l}}</small></article>}</div><section class="card card-p"><div class="toolbar"><div class="tab-bar"><button type="button" class="tab-item" [class.active]="filter()==='all'" (click)="filter.set('all')">Toutes</button><button type="button" class="tab-item" [class.active]="filter()==='attente'" (click)="filter.set('attente')">En attente</button><button type="button" class="tab-item" [class.active]="filter()==='validee'" (click)="filter.set('validee')">Validées</button><button type="button" class="tab-item" [class.active]="filter()==='hors-ligne'" (click)="filter.set('hors-ligne')">Hors ligne</button></div><button type="button" class="btn btn-admin-primary" (click)="modal.set(true)">＋ Inscription manuelle</button></div></section><section class="card"><div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>Étudiant</th><th>Cours</th><th>Type</th><th>Montant</th><th>Statut</th><th>Actions</th></tr></thead><tbody>@for(r of rows;track r.student){@if(visible(r)){<tr><td>{{r.student}}</td><td>{{r.course}}</td><td><span class="pill pill-violet">{{r.type}}</span></td><td>{{r.amount}}</td><td><span class="pill" [class.pill-green]="r.status==='validee'" [class.pill-orange]="r.status!=='validee'">{{r.status==='validee'?'✅ Validée':'⏳ En attente'}}</span></td><td><button class="btn btn-admin-primary" type="button">Valider</button></td></tr>}}</tbody></table></div></section></main>
-@if(modal()){<div class="modal-bg" (click)="modal.set(false)"><div class="modal-inner" (click)="$event.stopPropagation()"><h3>📋 Inscription manuelle</h3><label>Étudiant<input class="form-input" placeholder="Nom ou email"/></label><label>Cours<select class="form-select"><option>UX/UI Design Avancé</option><option>Figma Masterclass</option></select></label><div class="actions"><button type="button" class="btn btn-admin-ghost" (click)="modal.set(false)">Annuler</button><button type="button" class="btn btn-admin-primary" (click)="modal.set(false)">Inscrire</button></div></div></div>}
+<header class="page-header admin-header"><div><h1>📋 Inscriptions</h1><p>@if (counts(); as c) {{{ c.total }} inscriptions · {{ c.pending }} en attente} @else {Chargement des compteurs…}</p></div><label class="search-bar"><input placeholder="Rechercher un étudiant ou un cours…" [value]="search()" (input)="onSearch($any($event.target).value)"/></label><button class="icon-btn" type="button">🔔</button></header>
+<main class="page-content"><div class="grid-4">
+  <!-- Compteurs fournis par l'API (total par filtre). « Ce mois » nécessiterait un filtre de dates sur GET /enrollments : TODO(api). -->
+  @for(s of [{i:'📋',v:counts()?.total,l:'Total'},{i:'⏳',v:counts()?.pending,l:'En attente'},{i:'✅',v:counts()?.active,l:'Validées'},{i:'💰',v:counts()?.offline,l:'Inscriptions hors ligne'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong class="s-val">{{s.v ?? '—'}}</strong><small>{{s.l}}</small></article>}
+</div>
+<section class="card card-p"><div class="toolbar"><div class="tab-bar">@for (t of tabs; track t.id) {<button type="button" class="tab-item" [class.active]="tab()===t.id" (click)="setTab(t.id)">{{ t.label }}</button>}</div><button type="button" class="btn btn-admin-primary" (click)="openManual()">＋ Inscription manuelle</button></div></section>
+@if (notice(); as n) { <div class="notice" [class.ok]="n.kind==='ok'" [class.err]="n.kind==='err'" [attr.role]="n.kind==='err' ? 'alert' : 'status'">{{ n.text }}</div> }
+<section class="card">
+  @if (loading()) { <p class="state" aria-busy="true">Chargement des inscriptions…</p> }
+  @else if (error()) { <div class="state"><p role="alert">{{ error() }}</p><button type="button" class="btn btn-admin-ghost" (click)="reload()">Réessayer</button></div> }
+  @else if (items().length === 0) { <p class="state">Aucune inscription ne correspond à ces filtres.</p> }
+  @else {
+  <div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>Étudiant</th><th>Cours</th><th>Type</th><th>Montant</th><th>Statut</th><th>Actions</th></tr></thead><tbody>
+    @for(e of items();track e.id){<tr>
+      <td>{{ e.student?.name ?? '—' }}<small class="sub">{{ e.student?.email }}</small></td>
+      <td>{{ e.course?.title ?? '—' }}</td>
+      <td><span class="pill pill-violet">{{ typeLabel(e.type) }}</span></td>
+      <td>{{ amountLabel(e) }}</td>
+      <td><span class="pill" [class.pill-green]="e.status==='active'||e.status==='validated'||e.status==='completed'" [class.pill-orange]="e.status==='pending'" [class.pill-red]="e.status==='refused'||e.status==='cancelled'">{{ statusLabel(e.status) }}</span>@if (e.reason) {<small class="sub" [title]="e.reason">Motif : {{ e.reason }}</small>}</td>
+      <td class="row-actions">
+        @if (e.status === 'pending') {
+          @if (pendingPayment(e)) { <button class="btn btn-admin-primary" type="button" [disabled]="busyId()===e.id" (click)="openPaymentConfirm(e)">Confirmer le paiement</button> }
+          @else { <button class="btn btn-admin-primary" type="button" [disabled]="busyId()===e.id" (click)="validate(e)">Valider</button> }
+          <button class="btn btn-admin-ghost danger" type="button" [disabled]="busyId()===e.id" (click)="openReject(e)">Refuser</button>
+        }
+        @if (e.status !== 'completed') {
+          @if (confirmDeleteId() === e.id) {
+            <button class="btn btn-admin-ghost danger" type="button" [disabled]="busyId()===e.id" (click)="remove(e)">Confirmer</button>
+            <button class="btn btn-admin-ghost" type="button" (click)="confirmDeleteId.set(null)">Annuler</button>
+          } @else { <button class="btn btn-admin-ghost" type="button" (click)="confirmDeleteId.set(e.id)">Supprimer</button> }
+        }
+      </td></tr>}
+  </tbody></table></div>
+  <div class="pager"><button type="button" [disabled]="page()<=1" (click)="goToPage(page()-1)">←</button><span>Page {{ page() }} / {{ totalPages() || 1 }} · {{ total() }} inscriptions</span><button type="button" [disabled]="page()>=totalPages()" (click)="goToPage(page()+1)">→</button></div>
+  }
+</section></main>
+
+@if (rejectTarget(); as t) {
+  <app-reason-dialog heading="Refuser l'inscription" [subject]="(t.student?.name ?? '') + ' — ' + (t.course?.title ?? '')" confirmLabel="Refuser" [busy]="busyId()===t.id" [error]="dialogError()" (confirmed)="confirmReject($event)" (cancelled)="rejectTarget.set(null)" />
+}
+@if (confirmTarget(); as t) {
+  <app-payment-confirm-dialog [subject]="(t.enrollment.student?.name ?? '') + ' — ' + (t.enrollment.course?.title ?? '')" [busy]="busyId()===t.enrollment.id" [error]="dialogError()" (confirmed)="confirmPayment($event)" (cancelled)="confirmTarget.set(null)" />
+}
+@if(manualOpen()){<div class="modal-bg" (click)="manualOpen.set(false)"><div class="modal-inner" role="dialog" aria-modal="true" aria-label="Inscription manuelle" (click)="$event.stopPropagation()"><h3>📋 Inscription manuelle</h3>
+  @if (manualError()) { <div class="notice err" role="alert">{{ manualError() }}</div> }
+  <label>Étudiant<app-search-picker placeholder="Nom ou e-mail (2 caractères min.)" [fetch]="fetchStudents" (picked)="manualStudent.set($event)" />@if (manualAttempted() && !manualStudent()) {<small class="err-text">Sélectionnez un étudiant.</small>}</label>
+  <label>Cours publié<app-search-picker placeholder="Titre du cours (2 caractères min.)" [fetch]="fetchCourses" (picked)="manualCourse.set($event)" />@if (manualAttempted() && !manualCourse()) {<small class="err-text">Sélectionnez un cours.</small>}</label>
+  <label>Motif<textarea class="form-input" rows="3" maxlength="2000" [value]="manualMotif()" (input)="manualMotif.set($any($event.target).value)"></textarea></label>
+  <!-- Le backend accepte `notify` mais ne l'exploite pas encore : aucune notification n'est envoyée. -->
+  <label class="check"><input type="checkbox" [checked]="manualNotify()" (change)="manualNotify.set($any($event.target).checked)" /> Notifier l'étudiant</label>
+  <div class="actions"><button type="button" class="btn btn-admin-ghost" (click)="manualOpen.set(false)" [disabled]="manualBusy()">Annuler</button><button type="button" class="btn btn-admin-primary" [disabled]="manualBusy()" (click)="submitManual()">{{ manualBusy() ? 'Inscription…' : 'Inscrire' }}</button></div>
+</div></div>}

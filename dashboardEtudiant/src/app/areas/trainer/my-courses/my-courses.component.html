@@ -1,2 +1,111 @@
-<header class="page-header"><div><h1>📚 Mes Cours</h1><p>4 cours publiés · 1 brouillon</p></div><div class="tab-bar"><button type="button" [class.active]="filter()==='all'" (click)="filter.set('all')">Tous</button><button type="button" [class.active]="filter()==='publie'" (click)="filter.set('publie')">Publiés</button><button type="button" [class.active]="filter()==='brouillon'" (click)="filter.set('brouillon')">Brouillons</button></div><a routerLink="/trainer/create-course" class="btn btn-primary btn-sm">＋ Nouveau cours</a></header>
-<main class="page-content"><div class="grid-4">@for(s of [{i:'📚',v:'4',l:'Cours publiés'},{i:'👨‍🎓',v:'128',l:'Étudiants total'},{i:'⭐',v:'4.8',l:'Note moyenne'},{i:'📝',v:'3',l:'Devoirs en attente'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{s.v}}</strong><small>{{s.l}}</small></article>}</div><section><div class="sec-hdr"><h2>Tous mes cours</h2><label class="search-bar"><input [value]="search()" (input)="search.set($any($event.target).value)" placeholder="Filtrer…"/></label></div><div class="course-grid">@for(c of courses;track c.name){@if(visible(c)){<article class="course-card"><div class="course-top"><span>{{c.icon}}</span><b [class.draft]="c.status==='brouillon'">{{c.status==='publie'?'Publié':'Brouillon'}}</b><h3>{{c.name}}</h3><p>{{c.category}}</p></div><div class="course-body"><div class="course-stats"><span>👨‍🎓 {{c.students}} étudiants</span><span>⭐ {{c.rating}}</span><span>💰 {{c.revenue}}</span></div><div class="progress"><i [style.width.%]="c.completion"></i></div><div class="actions"><a routerLink="/trainer/create-course" class="btn btn-primary">✏️ Modifier</a><button type="button" class="btn btn-outline">Stats</button><button type="button" class="btn btn-ghost">Voir</button></div></div></article>}}</div></section></main>
+<header class="page-header">
+  <div>
+    <h1>📚 Mes Cours</h1>
+    <p>@if (counts(); as c) {{{ c.published }} publiés · {{ c.draft }} brouillons · {{ c.pending }} en validation} @else {Chargement…}</p>
+  </div>
+  <div class="tab-bar">
+    @for (t of tabs; track t.id) {
+      <button type="button" [class.active]="filter() === t.id" (click)="setFilter(t.id)">{{ t.label }}</button>
+    }
+  </div>
+  <a routerLink="/trainer/create-course" class="btn btn-primary btn-sm">＋ Nouveau cours</a>
+</header>
+
+<main class="page-content">
+  <div class="grid-4">
+    <!-- Compteurs fournis par l'API. Étudiants total, note moyenne et devoirs en attente (analytics/devoirs) : TODO(api), étapes suivantes. -->
+    @for (s of [{i:'✅',v:counts()?.published,l:'Cours publiés'},{i:'🚧',v:counts()?.draft,l:'Brouillons'},{i:'⏳',v:counts()?.pending,l:'En validation'},{i:'⛔',v:counts()?.rejected,l:'Rejetés'}]; track s.l) {
+      <article class="stat-card"><span>{{ s.i }}</span><strong>{{ s.v ?? '—' }}</strong><small>{{ s.l }}</small></article>
+    }
+  </div>
+  @if (notice(); as n) {
+    <div class="notice" [class.ok]="n.kind === 'ok'" [class.err]="n.kind === 'err'" [attr.role]="n.kind === 'err' ? 'alert' : 'status'">{{ n.text }}</div>
+  }
+  <section>
+    <div class="sec-hdr">
+      <h2>Tous mes cours</h2>
+      <label class="search-bar"><input [value]="search()" (input)="onSearch($any($event.target).value)" placeholder="Filtrer…"/></label>
+    </div>
+    @if (loading()) {
+      <p class="state" aria-busy="true">Chargement des cours…</p>
+    } @else if (error()) {
+      <div class="state"><p role="alert">{{ error() }}</p><button type="button" class="btn btn-outline" (click)="reload()">Réessayer</button></div>
+    } @else if (items().length === 0) {
+      <div class="state"><p>{{ search() || filter() !== 'all' ? 'Aucun cours ne correspond à ce filtre.' : 'Vous n’avez pas encore de cours.' }}</p><a routerLink="/trainer/create-course" class="btn btn-primary btn-sm">＋ Créer mon premier cours</a></div>
+    } @else {
+      <div class="course-grid">
+        @for (c of items(); track c.id) {
+          <article class="course-card">
+            <div class="course-top">
+              @if (c.coverImageUrl) { <img class="cover" [src]="c.coverImageUrl" alt="" /> } @else { <span>📚</span> }
+              <b [class.draft]="c.status !== 'published'">{{ statusLabels[c.status] }}</b>
+              <h3>{{ c.title }}</h3><p>{{ c.category?.name ?? '—' }}</p>
+            </div>
+            <div class="course-body">
+              <!-- TODO(api) : revenus par cours (module payments, étapes suivantes). -->
+              <div class="course-stats"><span>👨‍🎓 {{ c.studentCount }} étudiants</span><span>⭐ {{ c.rating ?? '—' }}</span><span>💰 {{ c.price | number:'1.2-2' }} €</span></div>
+              <div class="progress"><i [style.width.%]="c.completionRate"></i></div>
+              @if (c.status === 'rejected') { <p class="hint">Ce cours a été rejeté. Modifiez-le ; le motif du rejet n'est pas fourni par l'API.</p> }
+              <div class="actions">
+                <a [routerLink]="['/trainer/create-course']" [queryParams]="{courseId: c.id}" class="btn btn-primary">✏️ Modifier</a>
+                @if (c.status === 'published') {
+                  <a [routerLink]="['/trainer/live']" [queryParams]="{courseId: c.id, new: 1}" class="btn btn-outline">🎥 Planifier un live</a>
+                  <button type="button" class="btn btn-outline" (click)="toggleReviews(c)">{{ reviewCourseId() === c.id ? 'Masquer les avis' : 'Lire les avis' }}</button>
+                }
+                @if (canSubmit(c)) { <button type="button" class="btn btn-outline" [disabled]="busyId() === c.id" (click)="submit(c)">Soumettre</button> }
+                @if (confirmDeleteId() === c.id) {
+                  <button type="button" class="btn btn-ghost danger" [disabled]="busyId() === c.id" (click)="delete(c)">Confirmer</button>
+                  <button type="button" class="btn btn-ghost" (click)="confirmDeleteId.set(null)">Annuler</button>
+                } @else {
+                  <button type="button" class="btn btn-ghost" (click)="confirmDeleteId.set(c.id)">Supprimer</button>
+                }
+              </div>
+            </div>
+            @if (reviewCourseId() === c.id) {
+              <section class="course-reviews" aria-label="Avis du cours">
+                <h4>Avis des étudiants</h4>
+                @if (reviewNotice(); as rn) { <p class="review-notice" [class.err]="rn.kind === 'err'" role="status">{{ rn.text }}</p> }
+                @if (reviewLoading()) {
+                  <p aria-busy="true">Chargement des avis…</p>
+                } @else if (reviewError()) {
+                  <div><p role="alert">{{ reviewError() }}</p><button type="button" class="btn btn-outline" (click)="reloadCourseReviews()">Réessayer</button></div>
+                } @else if (courseReviews().length === 0) {
+                  <p>Aucun avis pour ce cours.</p>
+                } @else {
+                  @for (review of courseReviews(); track review.id) {
+                    <article class="trainer-review">
+                      <div class="trainer-review-head">
+                        <strong>{{ review.student?.name ?? 'Étudiant' }}</strong>
+                        <span class="trainer-rating">{{ ratingLabel(review.rating) }}</span>
+                        <small>{{ reviewStatusLabel(review.status) }}</small>
+                      </div>
+                      <p>{{ review.comment }}</p>
+                      @if (review.reply) { <p class="trainer-reply"><strong>Votre réponse :</strong> {{ review.reply }}</p> }
+                      <button type="button" class="btn btn-outline" (click)="startReply(review)">{{ review.reply ? 'Modifier la réponse' : 'Répondre' }}</button>
+                      @if (replyingReviewId() === review.id) {
+                        <div class="reply-form">
+                          <label>Votre réponse<textarea rows="3" [value]="replyDraft()" (input)="replyDraft.set($any($event.target).value)" [disabled]="replyBusyId() === review.id"></textarea></label>
+                          @if (replyError()) { <small role="alert">{{ replyError() }}</small> }
+                          <div class="actions">
+                            <button type="button" class="btn btn-primary" [disabled]="replyBusyId() !== null" (click)="sendReply(review)">{{ replyBusyId() === review.id ? 'Envoi…' : 'Publier la réponse' }}</button>
+                            <button type="button" class="btn btn-ghost" [disabled]="replyBusyId() !== null" (click)="replyingReviewId.set(null)">Annuler</button>
+                          </div>
+                        </div>
+                      }
+                    </article>
+                  }
+                  <nav class="pager" aria-label="Pagination des avis">
+                    <button type="button" [disabled]="reviewPage() <= 1" (click)="goToReviewsPage(reviewPage() - 1)">←</button>
+                    <span>Page {{ reviewPage() }} / {{ reviewTotalPages() || 1 }} · {{ reviewTotal() }} avis</span>
+                    <button type="button" [disabled]="reviewPage() >= reviewTotalPages()" (click)="goToReviewsPage(reviewPage() + 1)">→</button>
+                  </nav>
+                }
+              </section>
+            }
+          </article>
+        }
+      </div>
+      <div class="pager"><button type="button" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">←</button><span>Page {{ page() }} / {{ totalPages() || 1 }} · {{ total() }} cours</span><button type="button" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)">→</button></div>
+    }
+  </section>
+</main>

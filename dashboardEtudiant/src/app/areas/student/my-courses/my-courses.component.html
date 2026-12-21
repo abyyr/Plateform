@@ -1,22 +1,194 @@
-<header class="hdr"><div><h1>Mes Cours</h1><p>Gérez votre apprentissage</p></div><label class="search">⌕ <input [value]="search()" (input)="search.set($any($event.target).value)" placeholder="Rechercher un cours..."/></label><button class="ibtn" type="button">🔔</button></header>
+<header class="hdr"><div><h1>Mes Cours</h1><p>Gérez votre apprentissage</p></div><label class="search">⌕ <input [value]="search()" (input)="onSearch($any($event.target).value)" placeholder="Rechercher un cours..."/></label><button class="ibtn" type="button">🔔</button></header>
 <main class="page">
   <div class="toolbar">
-    <div class="tabs">@for(t of ['tous','en-cours','terminé']; track t){<button type="button" [class.active]="tab()===t" (click)="setTab(t)">{{t==='en-cours'?'En cours':t==='terminé'?'Terminés':'Tous les cours'}}</button>}</div>
+    <div class="tabs">@for(t of ['tous','en-cours','terminé','catalogue']; track t){<button type="button" [class.active]="tab()===t" (click)="setTab(t)">{{t==='en-cours'?'En cours':t==='terminé'?'Terminés':t==='catalogue'?'Catalogue':'Tous les cours'}}</button>}</div>
     <div class="view"><button type="button" [class.active]="view()==='grid'" (click)="view.set('grid')">▦</button><button type="button" [class.active]="view()==='list'" (click)="view.set('list')">☰</button></div>
   </div>
+  @if (tab() === 'catalogue') {
+    <section>
+      <h2>Catalogue <span class="count">{{ catTotal() }}</span></h2>
+      <div class="cat-filters"><label>Catégorie<select [value]="catCategory()" (change)="setCategory($any($event.target).value)"><option value="">Toutes</option>@for (c of categories(); track c.id) {<option [value]="c.id">{{ c.name }}</option>}</select></label></div>
+      @if (catLoading()) { <p class="state" aria-busy="true">Chargement du catalogue…</p> }
+      @else if (catError()) { <div class="state"><p role="alert">{{ catError() }}</p><button type="button" class="continue" (click)="reloadCatalogue()">Réessayer</button></div> }
+      @else if (catalogue().length === 0) { <p class="state">Aucun cours disponible pour cette recherche.</p> }
+      @else {
+        <div class="courses" [class.list]="view()==='list'">
+          @for (course of catalogue(); track course.id) {
+            <article class="course-card">
+              <div class="course-thumb" style="background:#7C3AED">@if (course.coverImageUrl) {<img [src]="course.coverImageUrl" alt="" class="thumb-img" />} @else {<span>📚</span>}</div>
+              <div class="course-info"><span class="tag">{{ course.category?.name ?? '—' }}</span><h3>{{ course.title }}</h3>
+                <!-- TODO(api) : le nom du formateur n'est pas exposé par /courses (seul trainerId / profil sans nom). -->
+                <p>{{ levelLabels[course.level] }} · {{ course.language }}</p>
+                <div class="meta"><span>{{ course.lessonCount }} leçons · 👨‍🎓 {{ course.studentCount }}</span><strong>{{ course.price > 0 ? (course.price | number:'1.2-2') + ' €' : 'Gratuit' }}</strong></div></div>
+              <button type="button" class="continue" (click)="openDetail(course)">Voir le cours</button>
+            </article>
+          }
+        </div>
+        <div class="pager"><button type="button" [disabled]="catPage()<=1" (click)="goToPage(catPage()-1)">←</button><span>Page {{ catPage() }} / {{ catPages() || 1 }}</span><button type="button" [disabled]="catPage()>=catPages()" (click)="goToPage(catPage()+1)">→</button></div>
+      }
+    </section>
+    @if (detail(); as d) {
+      <section class="chapters detail"><div class="detail-hdr"><h2>{{ d.title }}</h2><button type="button" class="continue" (click)="closeDetail()">Fermer</button></div>
+        @if (detailLoading()) { <p aria-busy="true">Chargement…</p> }
+        @else if (detailError()) { <p role="alert">{{ detailError() }}</p> }
+        @else {
+          <p>{{ d.shortDescription }}</p>
+          @if (d.description) { <p class="desc">{{ d.description }}</p> }
+          <p class="facts">{{ d.category?.name ?? '—' }} · {{ levelLabels[d.level] }} · {{ d.language }} · {{ d.lessonCount }} leçons · {{ d.rating === null ? 'Pas encore noté' : '⭐ ' + d.rating }} · {{ d.price > 0 ? (d.price | number:'1.2-2') + ' €' : 'Gratuit' }}</p>
+          <h3>Programme</h3>
+          @if (detailChapters(); as chapters) {
+            @if (chapters.length === 0) { <p>Le programme n'est pas encore détaillé.</p> }
+            <ol>@for (ch of chapters; track ch.id) {<li>{{ ch.title }} <span>{{ ch.durationMinutes !== null ? ch.durationMinutes + ' min' : '' }}</span></li>}</ol>
+          } @else if (chaptersMessage()) { <p class="muted">{{ chaptersMessage() }}</p> }
+          @if (enrollNotice(); as n) { <div class="enroll-notice" [class.ok]="n.kind==='ok'" [class.err]="n.kind==='err'" [attr.role]="n.kind==='err' ? 'alert' : 'status'">{{ n.text }}</div> }
+          @if (enrollLoading()) { <p aria-busy="true">Vérification de votre inscription…</p> }
+          @else if (enrollment(); as e) {
+            <p class="enroll-status"><strong>{{ enrollmentStatusLabel(e) }}</strong></p>
+            @if (e.status === 'pending') {
+              @if (e.type === 'offline') {
+                @if (hasPendingOfflinePayment(e)) { <p class="muted">Votre paiement hors ligne est en attente de confirmation.</p> }
+                @else {
+                  <div class="offline-form"><label>Lien de la preuve de paiement<input type="url" placeholder="https://…" [value]="proofUrl()" (input)="proofUrl.set($any($event.target).value)" /></label>
+                    <label>Référence du paiement<input [value]="paymentRef()" (input)="paymentRef.set($any($event.target).value)" /></label>
+                    @if (proofAttempted() && (!proofUrl().trim() || !paymentRef().trim())) { <small class="err-text">Lien (http/https) et référence obligatoires.</small> }
+                    <button type="button" class="continue" [disabled]="enrollBusy()" (click)="submitOfflinePayment()">Déclarer mon paiement</button></div>
+                }
+              } @else {
+                <!-- TODO(api) : aucun endpoint de paiement en ligne n'existe ; la demande reste en attente jusqu'à validation par un administrateur. -->
+                <p class="muted">Un administrateur validera votre demande.</p>
+              }
+              <button type="button" class="continue secondary" [disabled]="enrollBusy()" (click)="cancelEnrollment()">Annuler ma demande</button>
+            }
+          } @else {
+            @if (d.price > 0) {
+              <fieldset class="enroll-type"><legend>Mode de paiement</legend>
+                <label><input type="radio" name="enrollType" [checked]="enrollType()==='online'" (change)="enrollType.set('online')" /> En ligne</label>
+                <label><input type="radio" name="enrollType" [checked]="enrollType()==='offline'" (change)="enrollType.set('offline')" /> Hors ligne (virement, espèces…)</label></fieldset>
+            }
+            <button type="button" class="continue" [disabled]="enrollBusy()" (click)="enroll()">{{ enrollBusy() ? 'Envoi…' : 'S’inscrire' }}</button>
+          }
+        }
+      </section>
+    }
+  } @else {
+  @if (reading(); as r) {
+    <section class="chapters detail"><div class="detail-hdr"><h2>{{ r.course?.title ?? 'Cours' }}</h2><button type="button" class="continue" (click)="closeReader()">← Mes cours</button></div>
+      @if (readerLoading()) { <p aria-busy="true">Chargement du cours…</p> }
+      @else if (readerError(); as err) {
+        <div class="enroll-notice err" role="alert">{{ err.message }}</div>
+        @if (err.needsEnrollment) { <button type="button" class="continue" (click)="goEnroll(r.courseId)">S'inscrire à ce cours</button> }
+        @else { <button type="button" class="continue" (click)="openReader(r)">Réessayer</button> }
+      } @else {
+        @if (readerProgress(); as p) {
+          <!-- La progression vient de l'API (percentage en lecture seule), rechargée via « Actualiser ». -->
+          <div class="progress"><span [style.width.%]="p.percentage" style="background:#7C3AED"></span></div>
+          <p class="facts">{{ p.percentage }}% · {{ p.completedLessons }}/{{ p.totalLessons }} leçons terminées · {{ p.timeSpentMinutes }} min passées <button type="button" class="continue secondary" [disabled]="progressRefreshing()" (click)="refreshProgress()">{{ progressRefreshing() ? '…' : 'Actualiser' }}</button></p>
+        }
+        <h3>Programme</h3>
+        @if (readerChapters().length === 0) { <p class="muted">Le formateur n'a pas encore ajouté de chapitres.</p> }
+        <ol class="reader-list">@for (ch of readerChapters(); track ch.id) {<li><span class="ch-ico" aria-hidden="true">{{ typeIcon(ch.contentType) }}</span><span class="ch-name">{{ ch.title }}<small>{{ durationLabel(ch.durationMinutes) }}</small></span>@if (ch.resourceUrl) {<a [href]="ch.resourceUrl" target="_blank" rel="noopener noreferrer" class="open-link">Ouvrir</a>}</li>}</ol>
+        <!-- TODO(api) : GET /chapters/{id}/lessons n'existe pas → les ids de leçons sont introuvables, donc « Terminer la leçon » (POST /lessons/{id}/complete) ne peut pas être appelé depuis l'interface. -->
+        <p class="muted">La validation des leçons sera disponible dès que l'API exposera la liste des leçons.</p>
+        <section class="chapters course-review-section">
+          <h3>Avis sur ce cours</h3>
+          @if (reviewNotice(); as notice) {
+            <div class="review-notice" [class.err]="notice.kind === 'err'" [attr.role]="notice.kind === 'err' ? 'alert' : 'status'">{{ notice.text }}</div>
+          }
+          @if (reviewLoading()) {
+            <p aria-busy="true">Chargement des avis…</p>
+          } @else if (reviewError()) {
+            <div class="state"><p role="alert">{{ reviewError() }}</p><button type="button" class="continue" (click)="reloadReviews()">Réessayer</button></div>
+          } @else {
+            @if (ownReview(); as mine) {
+              <article class="own-review">
+                <strong>Votre avis · {{ reviewStatusLabel(mine.status) }}</strong>
+                <span class="student-rating" [attr.aria-label]="mine.rating + ' sur 5'">{{ ratingLabel(mine.rating) }}</span>
+                <p>{{ mine.comment }}</p>
+                @if (mine.status === 'pending') { <small>Votre avis reste privé jusqu’à son approbation par un administrateur.</small> }
+                @if (mine.status === 'rejected' && mine.reportReason) { <small>Motif : {{ mine.reportReason }}</small> }
+              </article>
+            } @else {
+              <div class="review-form">
+                <p>Votre avis sera transmis à la modération du cours.</p>
+                <label>Votre note (de 1 à 5)
+                  <select [value]="reviewRating()" (change)="reviewRating.set(+$any($event.target).value); reviewRatingError.set(null)" [disabled]="reviewBusy()">
+                    @for (rating of [5, 4, 3, 2, 1]; track rating) { <option [value]="rating">{{ rating }} / 5</option> }
+                  </select>
+                </label>
+                @if (reviewRatingError()) { <small class="field-error" role="alert">{{ reviewRatingError() }}</small> }
+                <label>Votre avis
+                  <textarea rows="4" maxlength="10000" [value]="reviewComment()" (input)="reviewComment.set($any($event.target).value); reviewCommentError.set(null)" [disabled]="reviewBusy()" placeholder="Partagez votre expérience de ce cours…"></textarea>
+                </label>
+                @if (reviewCommentError()) { <small class="field-error" role="alert">{{ reviewCommentError() }}</small> }
+                <button type="button" class="continue" [disabled]="reviewBusy()" (click)="submitReview()">{{ reviewBusy() ? 'Envoi…' : 'Envoyer mon avis' }}</button>
+              </div>
+            }
+            <div class="approved-reviews">
+              <h4>Avis approuvés <span class="count">{{ reviewTotal() }}</span></h4>
+              @if (approvedReviews().length === 0) {
+                <p class="muted">Aucun avis approuvé pour le moment.</p>
+              } @else {
+                @for (review of approvedReviews(); track review.id) {
+                  <article class="approved-review">
+                    <div class="approved-review-head">
+                      <strong>{{ review.student?.name ?? 'Étudiant' }}</strong>
+                      <span class="student-rating" [attr.aria-label]="review.rating + ' sur 5'">{{ ratingLabel(review.rating) }}</span>
+                    </div>
+                    <p>{{ review.comment }}</p>
+                    @if (review.reply) { <p class="course-review-reply"><strong>Réponse du formateur :</strong> {{ review.reply }}</p> }
+                    @if (!isOwnReview(review)) {
+                      @if (reportingReviewId() === review.id) {
+                        <div class="report-form">
+                          <label>Motif du signalement<textarea rows="2" [value]="reportReason()" (input)="reportReason.set($any($event.target).value)" [disabled]="reportBusyId() === review.id"></textarea></label>
+                          @if (reportFieldError()) { <small role="alert">{{ reportFieldError() }}</small> }
+                          <button type="button" class="continue secondary" [disabled]="reportBusyId() !== null" (click)="submitReport(review)">{{ reportBusyId() === review.id ? 'Envoi…' : 'Envoyer le signalement' }}</button>
+                          <button type="button" class="text-button" [disabled]="reportBusyId() !== null" (click)="cancelReport()">Annuler</button>
+                        </div>
+                      } @else {
+                        <button type="button" class="text-button" (click)="startReport(review)">Signaler cet avis</button>
+                      }
+                    }
+                  </article>
+                }
+                <nav class="pager" aria-label="Pagination des avis">
+                  <button type="button" [disabled]="reviewPage() <= 1" (click)="goToReviewPage(reviewPage() - 1)">←</button>
+                  <span>Page {{ reviewPage() }} / {{ reviewTotalPages() || 1 }}</span>
+                  <button type="button" [disabled]="reviewPage() >= reviewTotalPages()" (click)="goToReviewPage(reviewPage() + 1)">→</button>
+                </nav>
+              }
+            </div>
+          }
+        </section>
+      }
+    </section>
+  } @else {
   <section>
-    <h2>Mes cours <span class="count">4</span></h2>
+    <h2>Mes cours <span class="count">{{ myTotal() }}</span></h2>
+    @if (myLoading()) { <p class="state" aria-busy="true">Chargement de vos cours…</p> }
+    @else if (myError()) { <div class="state"><p role="alert">{{ myError() }}</p><button type="button" class="continue" (click)="reloadMine()">Réessayer</button></div> }
+    @else if (myItems().length === 0) {
+      <div class="state"><p>{{ tab()==='tous' && !search() ? 'Vous n’êtes inscrit à aucun cours pour l’instant.' : 'Aucun cours ne correspond à ce filtre.' }}</p><button type="button" class="continue" (click)="setTab('catalogue')">Parcourir le catalogue</button></div>
+    } @else {
     <div class="courses" [class.list]="view()==='list'">
-      @for(course of courses; track course.title) {@if(visible(course)){
+      @for(e of myItems(); track e.id) {
         <article class="course-card">
-          <div class="course-thumb" [style.background]="course.color"><span>{{course.emoji}}</span></div>
-          <div class="course-info"><span class="tag">{{course.category}}</span><h3>{{course.title}}</h3><p>Avec {{course.teacher}}</p><div class="progress"><span [style.width.%]="course.progress" [style.background]="course.color"></span></div><div class="meta"><span>{{course.lessons}} leçons</span><strong [style.color]="course.color">{{course.progress}}%</strong></div></div>
-          <button type="button" class="continue" (click)="chaptersOpen.set(!chaptersOpen())">{{course.status==='terminé'?'Revoir':'Continuer'}}</button>
+          <div class="course-thumb" style="background:#7C3AED">@if (e.course?.coverImageUrl) {<img [src]="e.course!.coverImageUrl!" alt="" class="thumb-img" />} @else {<span>📚</span>}</div>
+          <div class="course-info"><span class="tag">{{ categoryName(e) }}</span><h3>{{ e.course?.title ?? 'Cours' }}</h3>
+            <!-- TODO(api) : nom du formateur non exposé par l'API. -->
+            <p>{{ myStatusLabel(e) }}</p>
+            @if (canOpen(e)) {
+              @if (progressOf(e); as p) { <div class="progress"><span [style.width.%]="p.percentage" style="background:#7C3AED"></span></div><div class="meta"><span>{{ p.completedLessons }}/{{ p.totalLessons }} leçons</span><strong style="color:#7C3AED">{{ p.percentage }}%</strong></div> }
+              @else { <div class="meta"><span>Progression indisponible</span></div> }
+            }
+          </div>
+          @if (canOpen(e)) { <button type="button" class="continue" (click)="openReader(e)">{{ e.status==='completed' ? 'Revoir' : 'Continuer' }}</button> }
+          @else { <button type="button" class="continue secondary" (click)="goEnroll(e.courseId)">Voir l'inscription</button> }
         </article>
-      }}
+      }
     </div>
+    <div class="pager"><button type="button" [disabled]="myPage()<=1" (click)="goToMyPage(myPage()-1)">←</button><span>Page {{ myPage() }} / {{ myPages() || 1 }}</span><button type="button" [disabled]="myPage()>=myPages()" (click)="goToMyPage(myPage()+1)">→</button></div>
+    }
   </section>
-  @if(chaptersOpen()){
-    <section class="chapters"><h2>Chapitres du cours</h2><ol><li>Introduction et objectifs <span>✓</span></li><li>Fondamentaux du design <span>✓</span></li><li>Wireframes et prototypes <span>En cours</span></li><li>Tests utilisateurs <span>À venir</span></li></ol></section>
+  }
   }
 </main>

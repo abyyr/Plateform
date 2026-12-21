@@ -1,0 +1,70 @@
+:host{display:block}
+
+// En-tête collant : fond opaque pour que le filtre « Cours » ne passe plus derrière le titre
+.page-header{height:72px;position:sticky;top:0;z-index:50;padding:15px 28px;display:flex;align-items:center;gap:14px;background:rgba(240,253,250,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--trainer-border)}
+.page-header>div:first-child{flex:1}
+.page-header h1{font-size:20px;margin:0}
+.page-header p{font-size:12px;color:var(--trainer-muted);margin:2px}
+.tab-bar{display:flex;background:#fff;border:1.5px solid var(--trainer-border);border-radius:999px;padding:4px}
+.tab-bar button{border:0;background:transparent;border-radius:999px;padding:7px 14px;cursor:pointer;font:inherit}
+.tab-bar button.active{background:var(--trainer-grad);color:#fff}
+
+// Boutons
+.btn{border-radius:999px;padding:9px 18px;border:1.5px solid var(--trainer-border);background:#fff;cursor:pointer;text-decoration:none;color:inherit;font:inherit;display:inline-block;transition:transform .15s ease,box-shadow .15s ease}
+.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 16px rgba(13,148,136,.15)}
+.btn-primary{background:var(--trainer-grad);color:#fff;border:0}
+.btn-outline{background:transparent}
+.btn.danger{background:#DC2626;color:#fff;border:0}
+.btn:disabled{opacity:.6;cursor:not-allowed}
+.btn:focus-visible,.close:focus-visible{outline:2px solid var(--trainer-v);outline-offset:2px}
+
+.page-content{padding:28px;display:flex;flex-direction:column;gap:18px}
+.filters label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;color:var(--trainer-muted);width:260px}
+.filters select{border:1.5px solid var(--trainer-border);border-radius:12px;padding:8px 12px;background:#fff;font:inherit}
+
+.list{display:flex;flex-direction:column;gap:14px}
+.card{background:#fff;border:1.5px solid var(--trainer-border);border-radius:24px;padding:20px 24px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.info{flex:1;min-width:240px}
+.info h3{margin:6px 0 2px;font-size:16px}
+.info p{margin:2px 0;font-size:13px}
+.muted{color:var(--trainer-muted)}
+.desc{color:var(--trainer-muted)}
+.pill{display:inline-block;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--trainer-vxl,#EDE9FE)}
+.pill.live{background:#FEE2E2;color:#B91C1C}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.state{padding:32px;text-align:center;color:var(--trainer-muted)}
+.notice{padding:10px 14px;border-radius:12px;font-size:13px}
+.notice.ok{background:#DCFCE7;color:#166534}
+.notice.err{background:#FEE2E2;color:#B91C1C}
+.pager{display:flex;justify-content:center;align-items:center;gap:14px;padding:14px;font-size:13px}
+.pager button{border:1.5px solid var(--trainer-border);border-radius:10px;background:#fff;padding:6px 14px;cursor:pointer}
+.pager button:disabled{opacity:.5}
+
+// ── Fenêtre « Planifier / Modifier une session » (superposée, comme le reste de la plateforme) ──
+.modal-bg{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:16px;background:rgba(19,78,74,.3);backdrop-filter:blur(2px);animation:fade .15s ease}
+.modal-inner{position:relative;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;background:#fff;border:1.5px solid var(--trainer-border);border-radius:24px;padding:28px;box-shadow:0 24px 60px rgba(19,78,74,.25);animation:pop .2s ease}
+.modal-inner h2{font-size:20px;margin:0 36px 4px 0}
+.modal-sub{margin:0 0 14px;font-size:13px;color:var(--trainer-muted)}
+.close{position:absolute;right:14px;top:14px;width:32px;height:32px;display:grid;place-items:center;padding:0;border:1.5px solid var(--trainer-border);border-radius:50%;background:#fff;color:inherit;font-size:18px;line-height:1;cursor:pointer}
+.close:hover:not(:disabled){background:rgba(13,148,136,.08)}
+.close:disabled{opacity:.5;cursor:not-allowed}
+
+// Champs du formulaire
+.modal-inner label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:var(--trainer-muted);margin:12px 0}
+.modal-inner .row{display:flex;gap:12px}
+.modal-inner .row>label{flex:1;min-width:0}
+.form-input{width:100%;box-sizing:border-box;border:1.5px solid var(--trainer-border);border-radius:12px;padding:10px 12px;background:#fff;color:#134E4A;font:inherit;font-size:14px;font-weight:500;transition:border-color .15s ease,box-shadow .15s ease}
+.form-input::placeholder{color:var(--trainer-muted);opacity:.7}
+.form-input:focus{border-color:var(--trainer-v);box-shadow:0 0 0 3px rgba(13,148,136,.15);outline:none}
+.form-input:disabled{background:#F1F5F9;color:var(--trainer-muted);cursor:not-allowed}
+textarea.form-input{resize:vertical;min-height:84px}
+.check{flex-direction:row!important;align-items:center;gap:8px!important;font-weight:600!important;color:inherit!important}
+.check input{width:16px;height:16px;accent-color:var(--trainer-v)}
+.err{background:#FEE2E2;color:#B91C1C;border-radius:12px;padding:10px 14px;font-size:13px;list-style:none;margin:10px 0}
+.actions-end{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+
+@media(max-width:900px){.page-header{padding:14px 16px 14px 60px;height:auto;flex-wrap:wrap}.page-content{padding:18px 16px}}
+@media(max-width:640px){.modal-inner{padding:22px}.modal-inner .row{flex-direction:column;gap:0}}

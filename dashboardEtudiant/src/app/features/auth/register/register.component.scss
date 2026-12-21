@@ -1,0 +1,4 @@
+@use '../auth-form';
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+select{padding:11px 13px;border:1.5px solid var(--border);border-radius:var(--rs,10px);font:inherit;font-weight:400;background:#fff}
+@media(max-width:480px){.row{grid-template-columns:1fr}}

@@ -1,3 +1,79 @@
-<header class="page-header"><div><h1>📝 Quiz & Examens</h1><p>12 quiz créés · 3 devoirs à corriger</p></div><div class="tab-bar"><button type="button" [class.active]="filter()==='all'" (click)="filter.set('all')">Tous</button><button type="button" [class.active]="filter()==='quiz'" (click)="filter.set('quiz')">Quiz</button><button type="button" [class.active]="filter()==='examen'" (click)="filter.set('examen')">Examens</button><button type="button" [class.active]="filter()==='devoir'" (click)="filter.set('devoir')">Devoirs</button></div><button type="button" class="btn btn-primary" (click)="createModal.set(true)">＋ Créer un quiz</button></header>
-<main class="page-content"><div class="grid-5">@for(s of [{i:'📝',v:'12',l:'Quiz créés'},{i:'✅',v:'847',l:'Tentatives'},{i:'📊',v:'78%',l:'Score moyen'},{i:'📋',v:'3',l:'À corriger'},{i:'🏆',v:'92%',l:'Réussite'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{s.v}}</strong><small>{{s.l}}</small></article>}</div><section><h2>🔴 Devoirs à corriger</h2><div class="card corrections"><article><div><strong>Amira Mansouri</strong><small>Projet wireframing — hier</small></div><button type="button" class="btn btn-primary" (click)="open('Amira Mansouri','Projet wireframing')">Corriger</button></article><article><div><strong>Nadia Drissi</strong><small>Analyse concurrentielle</small></div><button type="button" class="btn btn-primary" (click)="open('Nadia Drissi','Analyse concurrentielle')">Corriger</button></article><article><div><strong>Rim Benali</strong><small>Prototype Figma interactif</small></div><button type="button" class="btn btn-primary" (click)="open('Rim Benali','Prototype Figma')">Corriger</button></article></div></section><section><h2>Mes Quiz & Examens</h2><div class="quiz-grid">@for(q of quizzes;track q.name){@if(visible(q)){<article class="qcard"><div class="qhead"><span>{{q.type==='examen'?'🎓':q.type==='devoir'?'📋':'📝'}}</span><small>{{q.type}}</small><h3>{{q.name}}</h3></div><div class="qbody"><p>{{q.attempts}} tentatives · Moy. {{q.average}}</p><button type="button" class="btn btn-ghost">Voir les résultats</button></div></article>}}</div></section></main>
-@if(correction()){<div class="modal-bg" (click)="correction.set(null)"><div class="modal-inner" (click)="$event.stopPropagation()"><h2>{{correction().name}}</h2><p>{{correction().assignment}}</p><label>Note /100<input class="score" type="number" [value]="score()" (input)="score.set(+$any($event.target).value)"/></label><div class="score-presets"><button type="button" (click)="score.set(90)">Excellent</button><button type="button" (click)="score.set(80)">Bien</button><button type="button" (click)="score.set(65)">Acceptable</button></div><div class="actions"><button type="button" class="btn" (click)="correction.set(null)">Annuler</button><button type="button" class="btn btn-primary" (click)="correction.set(null)">Envoyer la correction</button></div></div></div>}@if(createModal()){<div class="modal-bg" (click)="createModal.set(false)"><div class="modal-inner" (click)="$event.stopPropagation()"><h2>Créer un quiz</h2><label>Titre<input class="form-input"/></label><label>Nombre de questions<input class="form-input" type="number" value="10"/></label><button type="button" class="btn btn-primary" (click)="createModal.set(false)">Créer</button></div></div>}
+<header class="page-header"><div><h1>📝 Quiz & Examens</h1><p>@if (counts(); as c) {{{ c.quizzes }} quiz · {{ c.toCorrect }} à corriger} @else {Chargement…}</p></div><div class="tab-bar">@for (t of tabs; track t.id) {<button type="button" [class.active]="filter()===t.id" (click)="setFilter(t.id)">{{ t.label }}</button>}</div><button type="button" class="btn btn-primary" (click)="openCreate()">＋ Créer un quiz</button></header>
+<main class="page-content"><div class="grid-5">
+  <!-- Compteurs fournis par l'API. Score moyen et taux de réussite globaux : aucun agrégat dans l'API (stats par quiz uniquement) : TODO(api). -->
+  @for(s of [{i:'📝',v:counts()?.quizzes,l:'Quiz créés'},{i:'✅',v:counts()?.attempts,l:'Tentatives'},{i:'📊',v:undefined,l:'Score moyen'},{i:'📋',v:counts()?.toCorrect,l:'À corriger'},{i:'🏆',v:undefined,l:'Réussite'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{s.v ?? '—'}}</strong><small>{{s.l}}</small></article>}</div>
+@if (notice(); as n) { <div class="notice" [class.ok]="n.kind==='ok'" [class.err]="n.kind==='err'" [attr.role]="n.kind==='err' ? 'alert' : 'status'">{{ n.text }}</div> }
+<section><h2>🔴 Devoirs à corriger</h2><div class="card corrections">
+  @if (pendingLoading()) { <p class="state" aria-busy="true">Chargement…</p> }
+  @else if (pendingAttempts().length === 0) { <p class="state">Rien à corriger pour l'instant.</p> }
+  @for (a of pendingAttempts(); track a.id) {<article><div><strong>{{ a.student?.name ?? 'Étudiant' }}</strong><small>{{ a.quiz?.title }} — {{ a.submittedAt | date:'dd/MM/yyyy HH:mm' }}</small></div><button type="button" class="btn btn-primary" (click)="openCorrection(a)">Corriger</button></article>}
+</div></section>
+<section><h2>Mes Quiz & Examens</h2>
+  @if (loading()) { <p class="state" aria-busy="true">Chargement des quiz…</p> }
+  @else if (error()) { <div class="state"><p role="alert">{{ error() }}</p><button type="button" class="btn btn-ghost" (click)="load()">Réessayer</button></div> }
+  @else if (quizzes().length === 0) { <div class="state"><p>Aucun quiz pour ce filtre.</p><button type="button" class="btn btn-primary" (click)="openCreate()">＋ Créer un quiz</button></div> }
+  @else {
+  <div class="quiz-grid">@for(q of quizzes();track q.id){<article class="qcard"><div class="qhead"><span>{{ typeIcons[q.type] }}</span><small>{{ typeLabels[q.type] }} · {{ statusLabels[q.status] }}</small><h3>{{q.title}}</h3></div><div class="qbody">
+    <p>{{ q.questionCount }} questions · {{ q.durationMinutes }} min@if (stats()[q.id]; as s) { · Moy. {{ s.averageScore | number:'1.0-1' }}% · Réussite {{ s.successRate | number:'1.0-1' }}%}</p>
+    <div class="qactions"><button type="button" class="btn btn-ghost" (click)="openResults(q)">Résultats</button><button type="button" class="btn btn-ghost" (click)="openEdit(q)">Modifier</button>
+    @if (confirmDeleteId() === q.id) { <button type="button" class="btn btn-ghost danger" (click)="deleteQuiz(q)">Confirmer</button><button type="button" class="btn btn-ghost" (click)="confirmDeleteId.set(null)">✕</button> } @else { <button type="button" class="btn btn-ghost" (click)="confirmDeleteId.set(q.id)">Supprimer</button> }</div></div></article>}</div>
+  <div class="pager"><button type="button" [disabled]="page()<=1" (click)="goToPage(page()-1)">←</button><span>Page {{ page() }} / {{ totalPages() || 1 }}</span><button type="button" [disabled]="page()>=totalPages()" (click)="goToPage(page()+1)">→</button></div>
+  }
+</section></main>
+
+@if (correcting(); as c) {<div class="modal-bg" (click)="correcting.set(null)"><div class="modal-inner wide" role="dialog" aria-modal="true" (click)="$event.stopPropagation()"><h2>{{ c.student?.name ?? 'Étudiant' }}</h2><p>{{ c.quiz?.title }}</p>
+  @if (correctionLoading()) { <p aria-busy="true">Chargement de la copie…</p> }
+  @for (item of correctionItems(); track item.question.id; let i = $index) {<article class="copy"><h4>{{ i + 1 }}. {{ item.question.text }}</h4><p><span class="lbl">Réponse</span> {{ item.given }}</p>@if (item.manual) {<p class="muted"><span class="lbl">Corrigé type</span> {{ item.correct }}</p>} @else {<p [class.okc]="item.verdict" [class.koc]="item.verdict === false">{{ item.verdict ? '✓ Correct' : '✗ Attendu : ' + item.correct }}</p>}</article>}
+  @if (correctionError()) { <p class="err" role="alert">{{ correctionError() }}</p> }
+  @if (c.submission?.status === 'corrected' || c.status === 'corrected') { <p class="muted">Déjà corrigée : {{ toNumber(c.percentage) | number:'1.0-1' }}%.</p> }
+  @else {
+  <label>Note /100<input class="score" type="number" min="0" max="100" step="0.5" [value]="score()" (input)="score.set(+$any($event.target).value)"/></label>
+  <div class="score-presets"><button type="button" (click)="score.set(90)">Excellent</button><button type="button" (click)="score.set(80)">Bien</button><button type="button" (click)="score.set(65)">Acceptable</button></div>
+  <label>Commentaire<textarea class="form-input" rows="3" [value]="feedback()" (input)="feedback.set($any($event.target).value)"></textarea></label>
+  <div class="actions"><button type="button" class="btn" (click)="correcting.set(null)">Annuler</button><button type="button" class="btn btn-primary" [disabled]="correctionBusy() || correctionLoading()" (click)="sendCorrection()">{{ correctionBusy() ? 'Envoi…' : 'Envoyer la correction' }}</button></div>
+  }
+</div></div>}
+
+@if (resultsFor(); as rq) {<div class="modal-bg" (click)="resultsFor.set(null)"><div class="modal-inner wide" role="dialog" aria-modal="true" (click)="$event.stopPropagation()"><h2>Résultats — {{ rq.title }}</h2>
+  @if (stats()[rq.id]; as s) { <p class="muted">Moyenne {{ s.averageScore | number:'1.0-1' }}% · Réussite (≥70%) {{ s.successRate | number:'1.0-1' }}%</p> }
+  @if (resultsLoading()) { <p aria-busy="true">Chargement…</p> }
+  @else if (resultsError()) { <p class="err" role="alert">{{ resultsError() }}</p> }
+  @else if (resultAttempts().length === 0) { <p class="state">Aucune tentative.</p> }
+  @for (a of resultAttempts(); track a.id) {<article class="corr-row"><div><strong>{{ a.student?.name ?? 'Étudiant' }}</strong><small>{{ a.startedAt | date:'dd/MM/yyyy HH:mm' }} · {{ attemptLabels[a.status] }}</small></div>@if (a.status !== 'in_progress') {<strong>{{ toNumber(a.percentage) | number:'1.0-1' }}%</strong>}@if (a.status === 'submitted') {<button type="button" class="btn btn-primary" (click)="openCorrection(a)">Corriger</button>}</article>}
+  <div class="pager"><button type="button" [disabled]="resultPage()<=1" (click)="goToResultPage(resultPage()-1)">←</button><span>Page {{ resultPage() }} / {{ resultPages() || 1 }}</span><button type="button" [disabled]="resultPage()>=resultPages()" (click)="goToResultPage(resultPage()+1)">→</button></div>
+  <div class="actions"><button type="button" class="btn" (click)="resultsFor.set(null)">Fermer</button></div>
+</div></div>}
+
+@if (editor(); as d) {<div class="modal-bg" (click)="closeEditor()"><div class="modal-inner wide editor" role="dialog" aria-modal="true" (click)="$event.stopPropagation()"><h2>{{ d.id ? 'Modifier le quiz' : 'Créer un quiz' }}</h2>
+  @if (editorHasAttempts()) { <p class="warn">Ce quiz a déjà des tentatives : modifier ses questions remplace leurs identifiants et peut fausser la correction des tentatives existantes.</p> }
+  @if (editorLoading()) { <p aria-busy="true">Chargement du quiz…</p> } @else {
+  @if (editorErrors().length > 0) { <ul class="err" role="alert">@for (e of editorErrors(); track $index) {<li>{{ e }}</li>}</ul> }
+  <label>Titre<input class="form-input" [value]="d.title" (input)="patchDraft({title: $any($event.target).value})"/></label>
+  <div class="row">
+    <label>Cours<select class="form-input" [disabled]="d.id !== null" (change)="patchDraft({courseId: $any($event.target).value})">@for (c of courses(); track c.id) {<option [value]="c.id" [selected]="c.id === d.courseId">{{ c.title }}</option>}</select></label>
+    <label>Type<select class="form-input" (change)="patchDraft({type: $any($event.target).value})">@for (t of quizTypes; track t) {<option [value]="t" [selected]="t === d.type">{{ typeLabels[t] }}</option>}</select></label>
+    <label>Statut<select class="form-input" (change)="patchDraft({status: $any($event.target).value})">@for (s of quizStatuses; track s) {<option [value]="s" [selected]="s === d.status">{{ statusLabels[s] }}</option>}</select></label>
+  </div>
+  <div class="row">
+    <label>Durée (min)<input class="form-input" type="number" min="1" max="1440" [value]="d.durationMinutes" (input)="patchDraft({durationMinutes: +$any($event.target).value})"/></label>
+    <label>Tentatives max (vide = illimité)<input class="form-input" type="number" min="1" max="100" [value]="d.attemptLimit ?? ''" (input)="patchDraft({attemptLimit: $any($event.target).value === '' ? null : +$any($event.target).value})"/></label>
+  </div>
+  <h3>Questions ({{ d.questions.length }})</h3>
+  @for (q of d.questions; track $index; let i = $index) {
+    <fieldset class="qedit"><legend>Question {{ i + 1 }}</legend>
+      <div class="row"><label class="grow">Énoncé<textarea class="form-input" rows="2" [value]="q.text" (input)="patchQuestion(i, {text: $any($event.target).value})"></textarea></label>
+        <label>Type<select class="form-input" (change)="setQuestionType(i, $any($event.target).value)">@for (t of questionTypes; track t) {<option [value]="t" [selected]="t === q.type">{{ questionTypeLabels[t] }}</option>}</select></label></div>
+      @if (hasChoices(q)) {
+        <div class="opts">@for (o of q.options; track $index; let j = $index) {<div class="opt"><input [type]="q.type === 'single_choice' ? 'radio' : 'checkbox'" [name]="'c' + i" [checked]="isCorrectOption(q, j)" [attr.aria-label]="'Bonne réponse ' + letters[j]" (change)="toggleCorrect(i, j)"/><b>{{ letters[j] }}</b><input class="form-input" [value]="o" (input)="setOption(i, j, $any($event.target).value)"/><button type="button" aria-label="Retirer l'option" [disabled]="q.options.length <= 2" (click)="removeOption(i, j)">✕</button></div>}
+        <button type="button" class="btn btn-ghost" [disabled]="q.options.length >= 8" (click)="addOption(i)">＋ Option</button></div>
+      }
+      @if (q.type === 'true_false') { <div class="opt"><label><input type="radio" [name]="'b' + i" [checked]="q.correctBool==='true'" (change)="patchQuestion(i, {correctBool:'true'})"/> Vrai</label><label><input type="radio" [name]="'b' + i" [checked]="q.correctBool==='false'" (change)="patchQuestion(i, {correctBool:'false'})"/> Faux</label></div> }
+      @if (q.type === 'free_text' || q.type === 'assignment') { <label>Corrigé type (facultatif, visible après soumission)<textarea class="form-input" rows="2" [value]="q.modelAnswer" (input)="patchQuestion(i, {modelAnswer: $any($event.target).value})"></textarea></label> }
+      <label>Explication (facultatif)<input class="form-input" [value]="q.explanation" (input)="patchQuestion(i, {explanation: $any($event.target).value})"/></label>
+      <button type="button" class="btn btn-ghost danger" (click)="removeQuestion(i)">Supprimer la question</button>
+    </fieldset>
+  }
+  <button type="button" class="btn btn-ghost" (click)="addQuestion()">＋ Ajouter une question</button>
+  <div class="actions"><button type="button" class="btn" [disabled]="editorBusy()" (click)="closeEditor()">Annuler</button><button type="button" class="btn btn-primary" [disabled]="editorBusy()" (click)="saveQuiz()">{{ editorBusy() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
+  }
+</div></div>}

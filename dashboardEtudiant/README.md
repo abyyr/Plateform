@@ -1,59 +1,83 @@
-# DashboardEtudiant
+# EmoClass — frontend Angular
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+Ce dossier contient le frontend Angular. Le backend se trouve dans `..\backend`.
 
-## Development server
+## Prérequis
 
-To start a local development server, run:
+- Node.js compatible avec les dépendances du projet et npm.
+- MySQL pour le backend.
+- (Optionnel) LiveKit pour les fonctionnalités vidéo.
 
-```bash
-ng serve
+## Configuration du backend
+
+Depuis `..\backend`, copiez `.env.example` vers `.env`, puis renseignez les valeurs locales :
+
+| Variable | Usage |
+|---|---|
+| `DATABASE_URL` | Connexion MySQL |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Signatures JWT (secrets d’au moins 32 caractères) |
+| `PORT` | Port API (défaut : `3000`) |
+| `CORS_ORIGIN` | Origine du frontend (développement : `http://localhost:4200`) |
+| `NODE_ENV` | Environnement (`development`, `test` ou `production`) |
+| `SEED_ADMIN_PASSWORD`, `SEED_TRAINER_PASSWORD`, `SEED_STUDENT_PASSWORD` | Mots de passe locaux des comptes créés par le seed |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Optionnel : fournisseur vidéo; secrets exclusivement côté backend |
+| `EMOTION_AGENT_DIR`, `EMOTION_AGENT_PYTHON`, `EMOTION_WEBHOOK_SECRET`, `EMOTION_REPORTS_DIR`, `EMOTION_REPORT_RETENTION_DAYS` | Optionnel : agent d’analyse et rétention des rapports |
+| `PUBLIC_BACKEND_URL` | URL publique du backend, notamment pour les webhooks |
+
+Ne mettez jamais les secrets backend dans les fichiers Angular, dans Git ou dans des captures/logs. Le frontend n’a pas de secrets d’environnement : en développement il appelle `/api/v1` via `proxy.conf.json`; en production, configurez le reverse proxy pour transmettre `/api/v1` et `/socket.io` au backend.
+
+## Démarrer l’application
+
+Dans un premier terminal PowerShell, depuis ce dossier :
+
+```powershell
+Set-Location ..\backend
+Copy-Item .env.example .env
+# Renseigner .env et initialiser MySQL avec sql\init-mysql.sql.
+npm ci
+npm run prisma:generate
+npm run prisma:migrate
+npm run prisma:seed
+npm run dev
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Le backend écoute par défaut sur `http://localhost:3000`; Swagger est disponible sur `http://localhost:3000/api-docs`.
 
-## Code scaffolding
+Dans un second terminal, depuis ce dossier :
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
+```powershell
+npm ci
+npm start
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Le frontend est servi sur `http://localhost:4200` et le proxy de développement redirige l’API et Socket.IO vers le backend local.
 
-```bash
-ng generate --help
+Commandes frontend :
+
+```powershell
+npm run build -- --configuration production
+npm run lint
+npm test -- --watch=false
 ```
 
-## Building
+Le lint Angular est configuré avec Angular ESLint. Le rapport d’audit (`docs/INTEGRATION_STATUS.md`) documente les violations existantes qui restent à traiter.
 
-To build the project run:
+## Comptes de test
 
-```bash
-ng build
-```
+Le seed crée les comptes suivants :
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+| E-mail | Rôle |
+|---|---|
+| `admin@designlms.local` | Administrateur |
+| `trainer@designlms.local` | Formateur |
+| `student@designlms.local` | Étudiant |
 
-## Running unit tests
+Les mots de passe ne sont pas publiés dans le dépôt. Définissez les variables `SEED_*_PASSWORD` dans `backend/.env` avant `npm run prisma:seed`.
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Documents
 
-```bash
-ng test
-```
+- Règles d’intégration : [`docs/ANGULAR_INTEGRATION_RULES.md`](./docs/ANGULAR_INTEGRATION_RULES.md)
+- État de l’intégration : [`docs/INTEGRATION_STATUS.md`](./docs/INTEGRATION_STATUS.md)
+- Référence API présente dans ce dépôt : [`docs/API-ET-FONCTIONNALITES.md`](./docs/API-ET-FONCTIONNALITES.md)
 
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+La référence `docs/API_REST.md` citée par les règles n’est pas présente dans le dépôt actuel; vérifier Swagger et le code backend en cas d’écart.

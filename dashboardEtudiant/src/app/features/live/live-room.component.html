@@ -1,0 +1,207 @@
+<div class="room">
+  <header class="bar">
+    <strong class="title">{{ session()?.title ?? 'Session live' }}</strong>
+    @if (session(); as s) { <span class="sub">{{ s.course.title }} · {{ s.trainer.name }}</span> }
+    @if (state() === 'connected' || state() === 'reconnecting') {
+      <span class="badge" [class.warn]="state() === 'reconnecting'">{{ state() === 'reconnecting' ? 'Reconnexion…' : '🔴 En direct' }}</span>
+      <span class="count">👥 {{ participantCount() }}</span>
+      @if (analysisActive()) { <span class="badge analysis" role="status">Analyse des expressions active</span> }
+      @if (isHost()) {
+        <button type="button" class="menu-btn" [class.open]="panelOpen()" aria-controls="emotion-panel"
+                [attr.aria-expanded]="panelOpen()" (click)="togglePanel()">
+          <span class="burger" aria-hidden="true">☰</span>
+          <span>Analyse</span>
+          @if (currentSuggestion() && !panelOpen()) { <span class="dot" aria-label="Nouvelle suggestion"></span> }
+        </button>
+      }
+    }
+  </header>
+
+  @switch (state()) {
+    @case ('joining') {
+      @if (consentPending()) {
+        <section class="panel consent" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+          <h1 id="consent-title">Analyse des expressions du visage</h1>
+          <p>
+            Pendant cette séance, le formateur peut activer un outil qui analyse les expressions du visage pour avoir
+            une vue d'ensemble de l'ambiance du groupe.
+          </p>
+          <ul>
+            <li>Vous êtes désigné par un numéro, jamais par votre nom.</li>
+            <li>Aucune image n'est conservée : seulement des statistiques.</li>
+            <li>Votre accord est facultatif et vous pouvez le retirer à tout moment pendant la séance.</li>
+            <li>Refuser ne vous empêche pas de participer.</li>
+            <li>Une expression ne reflète pas toujours ce que l'on ressent.</li>
+          </ul>
+          <div class="consent-actions">
+            <button type="button" class="primary" (click)="chooseConsent(false)">Refuser et rejoindre</button>
+            <button type="button" class="ghost" (click)="chooseConsent(true)">Accepter et rejoindre</button>
+          </div>
+        </section>
+      } @else {
+        <section class="panel" aria-busy="true"><p>Connexion à la session…</p></section>
+      }
+    }
+    @case ('connecting') { <section class="panel" aria-busy="true"><p>Ouverture de la visioconférence…</p></section> }
+    @case ('waiting') {
+      <section class="panel" role="status">
+        <h1>Salle d'attente</h1>
+        @if (session(); as s) {
+          <p>Début prévu le <strong>{{ s.scheduledAt | date:'EEEE d MMMM y à HH:mm' }}</strong> ({{ s.durationMinutes }} min)</p>
+          @if (s.scheduledAt && countdown() !== '00:00') { <p class="countdown" aria-label="Compte à rebours">{{ countdown() }}</p> }
+        }
+        @if (isHost()) {
+          <p>Vous êtes le formateur : lancez la session quand vous êtes prêt.</p>
+          @if (canStartNow()) { <button type="button" class="primary" [disabled]="busy()" (click)="startNow()">{{ busy() ? 'Lancement…' : '▶ Lancer la session' }}</button> }
+        } @else {
+          <p>En attente du formateur… Vous entrerez automatiquement dès que la session démarrera.</p>
+        }
+        @if (message()) { <p class="err" role="alert">{{ message() }}</p> }
+        <button type="button" class="ghost" (click)="goBack()">Quitter la salle d'attente</button>
+      </section>
+    }
+    @case ('error') { <section class="panel" role="alert"><h1>Impossible de rejoindre</h1><p class="err">{{ message() }}</p><button type="button" class="primary" (click)="goBack()">Retour</button></section> }
+    @case ('ended') {
+      <section class="panel" role="status"><h1>Session terminée</h1><p>{{ message() }}</p>
+        @if (session()?.recordingEnabled && session()?.recordingUrl) { <a class="primary link" [href]="session()!.recordingUrl!" target="_blank" rel="noopener noreferrer">Revoir l'enregistrement</a> }
+        @if (isHost()) {
+          <div class="report-list">
+            <h2>Rapports d'analyse des expressions</h2>
+            <p class="note">Une expression du visage ne reflète pas toujours ce que ressent réellement la personne.</p>
+            @for (r of reports(); track r.id) {
+              <button type="button" class="ghost" (click)="downloadReport(r)">📄 Rapport du {{ r.createdAt | date:'dd/MM/yyyy HH:mm' }}</button>
+            } @empty {
+              <p class="hint">Aucun rapport pour cette session.</p>
+            }
+            <button type="button" class="ghost small" (click)="loadReports()">Actualiser</button>
+          </div>
+        }
+        <button type="button" class="ghost" (click)="goBack()">Retour</button></section>
+    }
+  }
+
+  <!-- Le conteneur vidéo reste dans le DOM pour accueillir les flux dès la connexion. -->
+  <div class="stage" [hidden]="state() !== 'connected' && state() !== 'reconnecting'">
+    @if (mediaWarning(); as w) { <p class="warn-msg" role="alert">{{ w }}</p> }
+
+    <div class="content">
+      <div #grid class="grid"></div>
+
+      @if (isHost()) {
+        @if (panelOpen()) {
+          <button type="button" class="backdrop" aria-label="Fermer le panneau d'analyse" (click)="togglePanel()"></button>
+        }
+        <aside id="emotion-panel" class="emotion-panel" [class.open]="panelOpen()" aria-labelledby="emotion-title">
+          <div class="emotion-head">
+            <h2 id="emotion-title">Analyse des expressions</h2>
+            <button type="button" class="close-btn" aria-label="Fermer le panneau" (click)="togglePanel()">✕</button>
+          </div>
+
+          <div class="emotion-actions">
+            @if (!analysisActive()) {
+              <button type="button" class="primary" [disabled]="analysisBusy()" (click)="startAnalysis()">
+                {{ analysisBusy() ? 'Lancement…' : 'Activer l’analyse' }}
+              </button>
+            } @else {
+              <button type="button" class="end" [disabled]="analysisEnding()" (click)="endAnalysis()">
+                {{ analysisEnding() ? 'Génération du rapport…' : 'Terminer l’analyse' }}
+              </button>
+            }
+          </div>
+
+          @if (analysisError(); as e) { <p class="err" role="alert">{{ e }}</p> }
+          @if (reportReady()) { <p class="ok" role="status">Rapport prêt : il apparaît dans la liste ci-dessous.</p> }
+
+          @if (currentSuggestion(); as sug) {
+            <section class="suggestion" role="status" aria-labelledby="sug-title">
+              <div class="sug-head">
+                <h3 id="sug-title">💡 {{ sug.title }}</h3>
+                @if (sug.reminder) { <span class="sug-tag">Rappel</span> }
+              </div>
+              <p>{{ sug.explanation }}</p>
+              <p class="sug-action"><strong>Idée :</strong> {{ sug.action }}</p>
+              <p class="note">Ce n'est qu'une hypothèse : une expression ne reflète pas toujours ce que ressentent les étudiants.</p>
+              <div class="sug-actions">
+                <button type="button" class="primary" [disabled]="suggestionBusy()" (click)="decideSuggestion('accepted')">Accepter</button>
+                <button type="button" class="ghost" [disabled]="suggestionBusy()" (click)="decideSuggestion('later')">Plus tard</button>
+                <button type="button" class="ghost" [disabled]="suggestionBusy()" (click)="decideSuggestion('ignored')">Ignorer</button>
+              </div>
+              @if (suggestionError(); as e) { <p class="err" role="alert">{{ e }}</p> }
+            </section>
+          }
+
+          @if (analysisActive()) {
+            @if (stats(); as s) {
+              <div class="gauges">
+                <div class="gauge">
+                  <span>Positivité du groupe</span>
+                  <strong>{{ s.group.positivite / 100 | percent:'1.0-0' }}</strong>
+                  <div class="meter"><div class="fill positive" [style.width.%]="s.group.positivite"></div></div>
+                </div>
+                <div class="gauge">
+                  <span>Tension du groupe</span>
+                  <strong>{{ s.group.tension / 100 | percent:'1.0-0' }}</strong>
+                  <div class="meter"><div class="fill tension" [style.width.%]="s.group.tension"></div></div>
+                </div>
+              </div>
+              <table class="stats">
+                <thead><tr><th>Participant</th><th>Émotion</th><th>Confiance</th></tr></thead>
+                <tbody>
+                  @for (p of s.participants; track p.participant) {
+                    <tr><td>{{ p.participant }}</td><td>{{ p.emotion }}</td><td>{{ p.confiance | percent:'1.0-0' }}</td></tr>
+                  } @empty {
+                    <tr><td colspan="3">Aucun participant analysé pour le moment (accord non donné ou caméra coupée).</td></tr>
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <p class="hint">En attente des premières statistiques… Seuls les étudiants qui ont donné leur accord sont analysés.</p>
+            }
+          }
+
+          @if (suggestionHistory().length) {
+            <h3>Suggestions de la séance</h3>
+            <ul class="sug-history">
+              @for (h of suggestionHistory(); track h.suggestion.id) {
+                <li>
+                  <span class="sug-time">{{ formatTime(h.suggestion.time_s) }}</span>
+                  <span class="sug-name">{{ h.suggestion.title }}</span>
+                  <span class="sug-decision" [attr.data-decision]="h.decision">{{ decisionLabel(h.decision) }}</span>
+                </li>
+              }
+            </ul>
+          }
+
+          <h3>Rapports</h3>
+          <p class="note">Une expression du visage ne reflète pas toujours ce que ressent réellement la personne.</p>
+          @for (r of reports(); track r.id) {
+            <button type="button" class="ghost report" (click)="downloadReport(r)">📄 Rapport du {{ r.createdAt | date:'dd/MM/yyyy HH:mm' }}</button>
+          } @empty {
+            <p class="hint">Aucun rapport pour le moment.</p>
+          }
+        </aside>
+      }
+    </div>
+
+    <div #audioBox class="audio" aria-hidden="true"></div>
+
+    <footer class="controls">
+      <button type="button" [class.off]="!micOn()" [attr.aria-pressed]="micOn()" (click)="toggleMic()">{{ micOn() ? '🎤 Micro' : '🔇 Micro coupé' }}</button>
+      <button type="button" [class.off]="!camOn()" [attr.aria-pressed]="camOn()" (click)="toggleCam()">{{ camOn() ? '📷 Caméra' : '🚫 Caméra coupée' }}</button>
+      <button type="button" [class.on]="screenOn()" [attr.aria-pressed]="screenOn()" (click)="toggleScreen()">🖥 {{ screenOn() ? 'Arrêter le partage' : 'Partager l’écran' }}</button>
+      @if (isStudent()) {
+        <button type="button" [class.on]="consent()" [attr.aria-pressed]="consent()" [disabled]="consentBusy()" (click)="toggleConsent()">
+          {{ consent() ? '🙂 Analyse autorisée' : '🙂 Analyse refusée' }}
+        </button>
+      }
+      <button type="button" class="leave" (click)="leave()">Quitter</button>
+      @if (isHost()) {
+        <button type="button" class="end" [disabled]="busy()" (click)="endForAll()">
+          {{ busy() && analysisEnding() ? 'Rapport en cours…' : confirmEnd() ? 'Confirmer : terminer pour tous' : 'Terminer la session' }}
+        </button>
+        @if (confirmEnd() && !busy()) { <button type="button" class="ghost" (click)="confirmEnd.set(false)">Annuler</button> }
+      }
+    </footer>
+    @if (message()) { <p class="err" role="alert">{{ message() }}</p> }
+  </div>
+</div>

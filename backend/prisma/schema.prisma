@@ -1,0 +1,938 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  trainer
+  student
+}
+
+enum UserStatus {
+  active
+  inactive
+  suspended
+  pending
+}
+
+enum CourseLevel {
+  beginner
+  intermediate
+  advanced
+  all
+}
+
+enum CourseStatus {
+  draft
+  pending
+  published
+  unpublished
+  rejected
+}
+
+enum ContentType {
+  video
+  pdf
+  quiz
+  project
+}
+
+enum LessonProgressStatus {
+  not_started
+  in_progress
+  completed
+}
+
+enum EnrollmentStatus {
+  pending
+  active
+  validated
+  refused
+  cancelled
+  completed
+}
+
+enum EnrollmentType {
+  online
+  offline
+  manual
+}
+
+enum PaymentStatus {
+  pending
+  succeeded
+  failed
+  refunded
+  processed
+}
+
+enum TransactionType {
+  online
+  offline
+  refund
+}
+
+enum SubscriptionPlan {
+  monthly
+  yearly
+}
+
+enum SubscriptionStatus {
+  active
+  cancelled
+  expired
+}
+
+enum QuizType {
+  qcm
+  exam
+  assignment
+  quiz
+}
+
+enum QuestionType {
+  single_choice
+  multiple_choice
+  true_false
+  free_text
+  assignment
+}
+
+enum QuizStatus {
+  draft
+  published
+  archived
+}
+
+enum QuizAttemptStatus {
+  in_progress
+  submitted
+  corrected
+}
+
+enum SubmissionStatus {
+  submitted
+  corrected
+}
+
+enum CertificateStatus {
+  issued
+  revoked
+}
+
+enum ReviewStatus {
+  pending
+  approved
+  rejected
+  reported
+}
+
+enum ConversationType {
+  direct
+  course
+}
+
+enum ForumChannelType {
+  course
+  private
+}
+
+enum NotificationType {
+  course
+  quiz
+  forum
+  payment
+  system
+}
+
+enum SessionType {
+  live
+  exam
+  office_hours
+  seminar
+}
+
+enum SessionStatus {
+  scheduled
+  live
+  completed
+  cancelled
+}
+
+enum LiveSessionStatus {
+  scheduled
+  live
+  ended
+  cancelled
+}
+
+enum LiveParticipantRole {
+  host
+  participant
+}
+
+model User {
+  id             String     @id @default(uuid()) @db.Char(36)
+  name           String     @db.VarChar(255)
+  firstName      String     @db.VarChar(100)
+  lastName       String     @db.VarChar(100)
+  email          String     @unique @db.VarChar(191)
+  passwordHash   String     @db.VarChar(255)
+  phone          String?    @db.VarChar(50)
+  avatarUrl      String?    @db.VarChar(2048)
+  role           Role
+  status         UserStatus @default(active)
+  createdAt      DateTime   @default(now()) @db.DateTime(3)
+  lastActivityAt DateTime?  @db.DateTime(3)
+
+  studentProfile          StudentProfile?
+  trainerProfile          TrainerProfile?
+  refreshTokens           RefreshToken[]
+  passwordResetTokens     PasswordResetToken[]
+  lessonProgress          LessonProgress[]
+  enrollments             Enrollment[]
+  payments                Transaction[]
+  subscriptions           Subscription[]
+  progress                Progress[]
+  quizAttempts            QuizAttempt[]
+  submissions             Submission[]
+  studentBadges           StudentBadge[]
+  certificates            Certificate[]
+  reviews                 Review[]
+  conversationMemberships ConversationParticipant[]
+  forumMemberships        ForumChannelParticipant[]
+  sentDirectMessages      DirectMessage[]           @relation("DirectMessageSender")
+  forumThreads            ForumThread[]             @relation("ForumThreadAuthor")
+  forumMessages           ForumMessage[]            @relation("ForumMessageAuthor")
+  ownedForumChannels      ForumChannel[]            @relation("ForumChannelOwner")
+  attachments             Attachment[]
+  notifications           Notification[]
+  trainerSessions         Session[]                 @relation("SessionTrainer")
+  liveSessionsHosted      LiveSession[]             @relation("LiveSessionTrainer")
+  liveSessionPresence     LiveSessionParticipant[]  @relation("LiveSessionParticipantUser")
+  sessionParticipations   SessionParticipant[]
+
+  @@index([role])
+  @@index([status])
+  @@index([role, createdAt])
+}
+
+model StudentProfile {
+  userId     String   @id @db.Char(36)
+  initials   String   @db.VarChar(10)
+  bio        String?  @db.Text
+  location   String?  @db.VarChar(255)
+  joinedAt   DateTime @default(now()) @db.DateTime(3)
+  level      Int      @default(1)
+  xp         Int      @default(0)
+  xpCurrent  Int      @default(0)
+  xpNext     Int      @default(100)
+  streakDays Int      @default(0)
+  skills     Json
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model TrainerProfile {
+  userId       String  @id @db.Char(36)
+  title        String  @db.VarChar(255)
+  bio          String  @db.Text
+  phone        String? @db.VarChar(50)
+  location     String? @db.VarChar(255)
+  languages    Json
+  portfolioUrl String? @db.VarChar(2048)
+  linkedin     String? @db.VarChar(2048)
+  behance      String? @db.VarChar(2048)
+  dribbble     String? @db.VarChar(2048)
+  expertise    Json
+  rating       Decimal @default(0) @db.Decimal(3, 2)
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courses Course[]
+}
+
+model Category {
+  id          String  @id @default(uuid()) @db.Char(36)
+  name        String  @db.VarChar(255)
+  slug        String  @unique @db.VarChar(191)
+  description String? @db.Text
+  sortOrder   Int     @default(0)
+  active      Boolean @default(true)
+
+  courses Course[]
+
+  @@index([sortOrder])
+  @@index([active])
+}
+
+model Course {
+  id               String       @id @default(uuid()) @db.Char(36)
+  title            String       @db.VarChar(255)
+  shortDescription String?      @db.Text
+  description      String?      @db.Text
+  categoryId       String       @db.Char(36)
+  language         String       @db.VarChar(100)
+  level            CourseLevel  @default(all)
+  status           CourseStatus @default(draft)
+  price            Decimal      @default(0) @db.Decimal(10, 2)
+  coverImageUrl    String?      @db.VarChar(2048)
+  trainerId        String       @db.Char(36)
+  createdAt        DateTime     @default(now()) @db.DateTime(3)
+  updatedAt        DateTime     @updatedAt @db.DateTime(3)
+
+  category      Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  trainer       TrainerProfile   @relation(fields: [trainerId], references: [userId], onDelete: Restrict)
+  chapters      Chapter[]
+  lessons       Lesson[]
+  progresses    LessonProgress[]
+  enrollments   Enrollment[]
+  payments      Transaction[]
+  progress      Progress[]
+  quizzes       Quiz[]
+  certificates  Certificate[]
+  reviews       Review[]
+  conversations Conversation[]
+  forumChannels ForumChannel[]
+  sessions      Session[]
+  liveSessions  LiveSession[]
+
+  @@index([trainerId])
+  @@index([categoryId])
+  @@index([status])
+  @@index([level])
+  @@index([trainerId, status])
+}
+
+model Chapter {
+  id              String      @id @default(uuid()) @db.Char(36)
+  courseId        String      @db.Char(36)
+  title           String      @db.VarChar(255)
+  sortOrder       Int         @default(0)
+  contentType     ContentType
+  durationMinutes Int?
+  resourceUrl     String?     @db.VarChar(2048)
+
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@index([courseId])
+  @@index([sortOrder])
+}
+
+model Lesson {
+  id              String      @id @default(uuid()) @db.Char(36)
+  chapterId       String      @db.Char(36)
+  courseId        String      @db.Char(36)
+  title           String      @db.VarChar(255)
+  sortOrder       Int         @default(0)
+  contentType     ContentType
+  resourceUrl     String?     @db.VarChar(2048)
+  durationMinutes Int?
+  isFreePreview   Boolean     @default(false)
+
+  chapter    Chapter          @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  course     Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  progresses LessonProgress[]
+
+  @@index([chapterId])
+  @@index([courseId])
+  @@index([sortOrder])
+}
+
+model LessonProgress {
+  id               String               @id @default(uuid()) @db.Char(36)
+  studentId        String               @db.Char(36)
+  lessonId         String               @db.Char(36)
+  courseId         String               @db.Char(36)
+  status           LessonProgressStatus @default(not_started)
+  completedAt      DateTime?            @db.DateTime(3)
+  timeSpentMinutes Int                  @default(0)
+
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lesson  Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, lessonId])
+  @@index([courseId])
+  @@index([status])
+  @@index([studentId, completedAt])
+  @@index([courseId, completedAt])
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Char(36)
+  userId       String    @db.Char(36)
+  tokenHash    String    @unique @db.VarChar(64)
+  familyId     String    @db.Char(36)
+  expiresAt    DateTime  @db.DateTime(3)
+  revokedAt    DateTime? @db.DateTime(3)
+  replacedById String?   @db.Char(36)
+  createdAt    DateTime  @default(now()) @db.DateTime(3)
+
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replacedBy   RefreshToken?  @relation("RefreshReplacement", fields: [replacedById], references: [id], onDelete: SetNull)
+  replacements RefreshToken[] @relation("RefreshReplacement")
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Char(36)
+  userId    String    @db.Char(36)
+  tokenHash String    @unique @db.VarChar(64)
+  expiresAt DateTime  @db.DateTime(3)
+  usedAt    DateTime? @db.DateTime(3)
+  createdAt DateTime  @default(now()) @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Enrollment {
+  id          String           @id @default(uuid()) @db.Char(36)
+  studentId   String           @db.Char(36)
+  courseId    String           @db.Char(36)
+  status      EnrollmentStatus @default(pending)
+  type        EnrollmentType
+  amount      Decimal          @db.Decimal(10, 2)
+  currency    String           @default("EUR") @db.VarChar(10)
+  requestedAt DateTime         @default(now()) @db.DateTime(3)
+  validatedAt DateTime?        @db.DateTime(3)
+  reason      String?          @db.Text
+  completedAt DateTime?        @db.DateTime(3)
+
+  student  User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course   Course        @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  payments Transaction[]
+
+  @@unique([studentId, courseId])
+  @@index([status])
+  @@index([type])
+  @@index([courseId])
+  @@index([requestedAt])
+  @@index([courseId, status, requestedAt])
+  @@index([studentId, status])
+}
+
+model Transaction {
+  id           String          @id @default(uuid()) @db.Char(36)
+  enrollmentId String          @db.Char(36)
+  studentId    String          @db.Char(36)
+  courseId     String          @db.Char(36)
+  amount       Decimal         @db.Decimal(10, 2)
+  currency     String          @default("EUR") @db.VarChar(10)
+  type         TransactionType
+  status       PaymentStatus   @default(pending)
+  proofUrl     String?         @db.VarChar(2048)
+  reference    String?         @db.VarChar(255)
+  createdAt    DateTime        @default(now()) @db.DateTime(3)
+  processedAt  DateTime?       @db.DateTime(3)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  student    User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course     Course     @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  refunds    Refund[]
+
+  @@index([enrollmentId])
+  @@index([studentId])
+  @@index([courseId])
+  @@index([status])
+  @@index([type])
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([courseId, status, createdAt])
+}
+
+model Refund {
+  id          String   @id @default(uuid()) @db.Char(36)
+  paymentId   String   @db.Char(36)
+  amount      Decimal  @db.Decimal(10, 2)
+  currency    String   @default("EUR") @db.VarChar(10)
+  reason      String   @db.Text
+  processedAt DateTime @default(now()) @db.DateTime(3)
+
+  payment Transaction @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId])
+  @@index([processedAt])
+}
+
+model Subscription {
+  id          String             @id @default(uuid()) @db.Char(36)
+  studentId   String             @db.Char(36)
+  plan        SubscriptionPlan
+  currency    String             @default("EUR") @db.VarChar(10)
+  status      SubscriptionStatus @default(active)
+  startedAt   DateTime           @default(now()) @db.DateTime(3)
+  expiresAt   DateTime           @db.DateTime(3)
+  cancelledAt DateTime?          @db.DateTime(3)
+
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@index([status])
+  @@index([expiresAt])
+}
+
+model Progress {
+  id               String    @id @default(uuid()) @db.Char(36)
+  studentId        String    @db.Char(36)
+  courseId         String    @db.Char(36)
+  completedLessons Int       @default(0)
+  totalLessons     Int       @default(0)
+  timeSpentMinutes Int       @default(0)
+  lastActivityAt   DateTime? @db.DateTime(3)
+
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, courseId])
+  @@index([courseId])
+  @@index([lastActivityAt])
+  @@index([studentId, lastActivityAt])
+}
+
+model Quiz {
+  id              String     @id @default(uuid()) @db.Char(36)
+  courseId        String     @db.Char(36)
+  title           String     @db.VarChar(255)
+  type            QuizType
+  durationMinutes Int
+  questionCount   Int
+  attemptLimit    Int?
+  status          QuizStatus @default(draft)
+  createdAt       DateTime   @default(now()) @db.DateTime(3)
+  updatedAt       DateTime   @updatedAt @db.DateTime(3)
+
+  course      Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions   Question[]
+  attempts    QuizAttempt[]
+  submissions Submission[]
+
+  @@index([courseId])
+  @@index([status])
+  @@index([type])
+}
+
+model Question {
+  id                 String       @id @default(uuid()) @db.Char(36)
+  quizId             String       @db.Char(36)
+  text               String       @db.Text
+  type               QuestionType
+  options            Json?
+  correctOptionIndex Int?
+  correctAnswer      String?      @db.Text
+  explanation        String?      @db.Text
+  sortOrder          Int          @default(0)
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId])
+  @@index([sortOrder])
+}
+
+model QuizAttempt {
+  id          String            @id @default(uuid()) @db.Char(36)
+  quizId      String            @db.Char(36)
+  studentId   String            @db.Char(36)
+  answers     Json
+  score       Decimal           @default(0) @db.Decimal(10, 2)
+  percentage  Decimal           @default(0) @db.Decimal(5, 2)
+  status      QuizAttemptStatus @default(in_progress)
+  startedAt   DateTime          @default(now()) @db.DateTime(3)
+  submittedAt DateTime?         @db.DateTime(3)
+  correctedAt DateTime?         @db.DateTime(3)
+  feedback    String?           @db.Text
+
+  quiz       Quiz        @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  student    User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  submission Submission?
+
+  @@unique([quizId, studentId, startedAt])
+  @@index([quizId])
+  @@index([studentId])
+  @@index([status])
+  @@index([startedAt])
+  @@index([studentId, status, submittedAt])
+}
+
+model Submission {
+  id          String           @id @default(uuid()) @db.Char(36)
+  attemptId   String           @unique @db.Char(36)
+  quizId      String           @db.Char(36)
+  studentId   String           @db.Char(36)
+  answers     Json
+  status      SubmissionStatus @default(submitted)
+  score       Decimal?         @db.Decimal(10, 2)
+  percentage  Decimal?         @db.Decimal(5, 2)
+  submittedAt DateTime         @default(now()) @db.DateTime(3)
+  correctedAt DateTime?        @db.DateTime(3)
+  feedback    String?          @db.Text
+
+  attempt QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  quiz    Quiz        @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  student User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([quizId])
+  @@index([studentId])
+  @@index([status])
+}
+
+model Badge {
+  id          String   @id @default(uuid()) @db.Char(36)
+  name        String   @db.VarChar(191)
+  description String   @db.Text
+  icon        String   @db.VarChar(2048)
+  xpReward    Int      @default(0)
+  rule        Json
+  isLocked    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @db.DateTime(3)
+
+  studentBadges StudentBadge[]
+
+  @@unique([name])
+  @@index([isLocked])
+}
+
+model StudentBadge {
+  id        String   @id @default(uuid()) @db.Char(36)
+  studentId String   @db.Char(36)
+  badgeId   String   @db.Char(36)
+  awardedAt DateTime @default(now()) @db.DateTime(3)
+
+  student User  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  badge   Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, badgeId])
+  @@index([awardedAt])
+  @@index([studentId, awardedAt])
+}
+
+model Certificate {
+  id               String            @id @default(uuid()) @db.Char(36)
+  studentId        String            @db.Char(36)
+  courseId         String            @db.Char(36)
+  score            Decimal           @db.Decimal(5, 2)
+  issuedAt         DateTime          @default(now()) @db.DateTime(3)
+  downloadCount    Int               @default(0)
+  pdfUrl           String?           @db.VarChar(2048)
+  verificationCode String            @unique @db.VarChar(64)
+  status           CertificateStatus @default(issued)
+
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, courseId])
+  @@index([issuedAt])
+  @@index([status])
+}
+
+model CertificateConfig {
+  id        String  @id @default("certificate-config") @db.Char(36)
+  organism  String  @db.VarChar(255)
+  subtitle  String  @db.VarChar(255)
+  signatory String  @db.VarChar(255)
+  logoUrl   String? @db.VarChar(2048)
+  qrEnabled Boolean @default(true)
+}
+
+model Review {
+  id           String       @id @default(uuid()) @db.Char(36)
+  courseId     String       @db.Char(36)
+  studentId    String       @db.Char(36)
+  rating       Int
+  comment      String       @db.Text
+  status       ReviewStatus @default(pending)
+  reply        String?      @db.Text
+  repliedAt    DateTime?    @db.DateTime(3)
+  reportReason String?      @db.Text
+  createdAt    DateTime     @default(now()) @db.DateTime(3)
+  updatedAt    DateTime     @updatedAt @db.DateTime(3)
+
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, studentId])
+  @@index([status])
+  @@index([rating])
+  @@index([createdAt])
+  @@index([courseId, status])
+}
+
+model Conversation {
+  id            String           @id @default(uuid()) @db.Char(36)
+  type          ConversationType @default(direct)
+  courseId      String?          @db.Char(36)
+  title         String?          @db.VarChar(255)
+  lastMessageAt DateTime?        @db.DateTime(3)
+  createdAt     DateTime         @default(now()) @db.DateTime(3)
+  updatedAt     DateTime         @updatedAt @db.DateTime(3)
+
+  course       Course?                   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  participants ConversationParticipant[]
+  messages     DirectMessage[]
+
+  @@index([courseId])
+  @@index([lastMessageAt])
+}
+
+model ConversationParticipant {
+  conversationId String    @db.Char(36)
+  userId         String    @db.Char(36)
+  joinedAt       DateTime  @default(now()) @db.DateTime(3)
+  lastReadAt     DateTime? @db.DateTime(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId, joinedAt])
+}
+
+model DirectMessage {
+  id             String   @id @default(uuid()) @db.Char(36)
+  conversationId String   @db.Char(36)
+  senderId       String   @db.Char(36)
+  content        String   @db.Text
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation("DirectMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  attachments  Attachment[]
+
+  @@index([conversationId, createdAt])
+  @@index([senderId, createdAt])
+}
+
+model ForumChannel {
+  id            String           @id @default(uuid()) @db.Char(36)
+  name          String           @db.VarChar(255)
+  type          ForumChannelType
+  courseId      String?          @db.Char(36)
+  ownerId       String           @db.Char(36)
+  lastMessageAt DateTime?        @db.DateTime(3)
+  createdAt     DateTime         @default(now()) @db.DateTime(3)
+  updatedAt     DateTime         @updatedAt @db.DateTime(3)
+
+  course       Course?                   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  owner        User                      @relation("ForumChannelOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  participants ForumChannelParticipant[]
+  threads      ForumThread[]
+  messages     ForumMessage[]
+
+  @@index([courseId])
+  @@index([ownerId])
+  @@index([type, lastMessageAt])
+}
+
+model ForumChannelParticipant {
+  channelId  String    @db.Char(36)
+  userId     String    @db.Char(36)
+  joinedAt   DateTime  @default(now()) @db.DateTime(3)
+  lastReadAt DateTime? @db.DateTime(3)
+
+  channel ForumChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([channelId, userId])
+  @@index([userId, joinedAt])
+}
+
+model ForumThread {
+  id        String   @id @default(uuid()) @db.Char(36)
+  channelId String   @db.Char(36)
+  authorId  String   @db.Char(36)
+  title     String   @db.VarChar(255)
+  content   String   @db.Text
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  channel  ForumChannel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  author   User           @relation("ForumThreadAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  messages ForumMessage[]
+
+  @@index([channelId, pinned, createdAt])
+  @@index([authorId])
+}
+
+model ForumMessage {
+  id        String   @id @default(uuid()) @db.Char(36)
+  channelId String   @db.Char(36)
+  threadId  String?  @db.Char(36)
+  authorId  String   @db.Char(36)
+  content   String   @db.Text
+  createdAt DateTime @default(now()) @db.DateTime(3)
+
+  channel     ForumChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  thread      ForumThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author      User         @relation("ForumMessageAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  attachments Attachment[]
+
+  @@index([channelId, createdAt])
+  @@index([threadId, createdAt])
+  @@index([authorId, createdAt])
+}
+
+model Attachment {
+  id              String   @id @default(uuid()) @db.Char(36)
+  ownerId         String   @db.Char(36)
+  originalName    String   @db.VarChar(255)
+  mimeType        String   @db.VarChar(127)
+  sizeBytes       Int
+  storagePath     String   @db.VarChar(2048)
+  directMessageId String?  @db.Char(36)
+  forumMessageId  String?  @db.Char(36)
+  createdAt       DateTime @default(now()) @db.DateTime(3)
+
+  owner         User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  directMessage DirectMessage? @relation(fields: [directMessageId], references: [id], onDelete: Cascade)
+  forumMessage  ForumMessage?  @relation(fields: [forumMessageId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+  @@index([directMessageId])
+  @@index([forumMessageId])
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Char(36)
+  userId    String           @db.Char(36)
+  title     String           @db.VarChar(255)
+  message   String           @db.Text
+  type      NotificationType
+  readAt    DateTime?        @db.DateTime(3)
+  targetUrl String?          @db.VarChar(2048)
+  createdAt DateTime         @default(now()) @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model Session {
+  id        String        @id @default(uuid()) @db.Char(36)
+  courseId  String        @db.Char(36)
+  trainerId String        @db.Char(36)
+  title     String        @db.VarChar(255)
+  type      SessionType
+  startsAt  DateTime      @db.DateTime(3)
+  endsAt    DateTime      @db.DateTime(3)
+  roomOrUrl String        @db.VarChar(2048)
+  status    SessionStatus @default(scheduled)
+  createdAt DateTime      @default(now()) @db.DateTime(3)
+  updatedAt DateTime      @updatedAt @db.DateTime(3)
+
+  course       Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  trainer      User                 @relation("SessionTrainer", fields: [trainerId], references: [id], onDelete: Cascade)
+  participants SessionParticipant[]
+
+  @@index([trainerId, startsAt, endsAt])
+  @@index([courseId, startsAt])
+  @@index([status, startsAt])
+}
+
+model SessionParticipant {
+  sessionId  String    @db.Char(36)
+  userId     String    @db.Char(36)
+  joinedAt   DateTime  @default(now()) @db.DateTime(3)
+  remindedAt DateTime? @db.DateTime(3)
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, userId])
+  @@index([userId, joinedAt])
+}
+
+model LiveSession {
+  id               String            @id @default(uuid()) @db.Char(36)
+  courseId         String            @db.Char(36)
+  trainerId        String            @db.Char(36)
+  title            String            @db.VarChar(255)
+  description      String?           @db.Text
+  scheduledAt      DateTime          @db.DateTime(3)
+  durationMinutes  Int
+  status           LiveSessionStatus @default(scheduled)
+  roomName         String            @unique @db.VarChar(100)
+  startedAt        DateTime?         @db.DateTime(3)
+  endedAt          DateTime?         @db.DateTime(3)
+  maxParticipants  Int               @default(100)
+  recordingEnabled Boolean           @default(false)
+  recordingUrl     String?           @db.VarChar(2048)
+  reminderSentAt   DateTime?         @db.DateTime(3)
+  createdAt        DateTime          @default(now()) @db.DateTime(3)
+  updatedAt        DateTime          @updatedAt @db.DateTime(3)
+
+  course          Course                   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  trainer         User                     @relation("LiveSessionTrainer", fields: [trainerId], references: [id], onDelete: Cascade)
+  participants    LiveSessionParticipant[]
+  emotionAnalyses EmotionAnalysis[]
+  emotionReports  EmotionReport[]
+
+  @@index([courseId])
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([trainerId, scheduledAt])
+}
+
+model LiveSessionParticipant {
+  id              String              @id @default(uuid()) @db.Char(36)
+  sessionId       String              @db.Char(36)
+  userId          String              @db.Char(36)
+  role            LiveParticipantRole @default(participant)
+  joinedAt        DateTime            @default(now()) @db.DateTime(3)
+  leftAt          DateTime?           @db.DateTime(3)
+  durationMinutes Int?
+
+  session LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User        @relation("LiveSessionParticipantUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([userId])
+  @@index([sessionId, userId, leftAt])
+}
+
+enum EmotionAnalysisStatus {
+  running
+  finished
+  failed
+  stopped
+}
+
+model EmotionAnalysis {
+  id            String                @id @default(uuid()) @db.Char(36)
+  liveSessionId String                @db.Char(36)
+  status        EmotionAnalysisStatus @default(running)
+  startedById   String                @db.Char(36)
+  startedAt     DateTime              @default(now()) @db.DateTime(3)
+  endedAt       DateTime?             @db.DateTime(3)
+  exitCode      Int?
+
+  liveSession LiveSession @relation(fields: [liveSessionId], references: [id], onDelete: Cascade)
+
+  @@index([liveSessionId, status])
+}
+
+model EmotionReport {
+  id            String   @id @default(uuid()) @db.Char(36)
+  liveSessionId String   @db.Char(36)
+  pdfPath       String   @db.VarChar(500)
+  jsonPath      String   @db.VarChar(500)
+  summary       Json
+  createdAt     DateTime @default(now()) @db.DateTime(3)
+
+  liveSession LiveSession @relation(fields: [liveSessionId], references: [id], onDelete: Cascade)
+
+  @@index([liveSessionId])
+  @@index([createdAt])
+}

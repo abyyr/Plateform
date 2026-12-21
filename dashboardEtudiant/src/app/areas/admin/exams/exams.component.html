@@ -1,2 +1,30 @@
-<header class="page-header admin-header"><div><h1>📝 Quiz & Examens</h1><p>48 quiz créés · 847 tentatives · 78% réussite</p></div><label class="search-bar"><input placeholder="Rechercher…"/></label><button class="icon-btn" type="button">🔔</button></header>
-<main class="page-content"><div class="grid-5">@for(s of [{i:'📝',v:'48',l:'Quiz total'},{i:'✅',v:'847',l:'Tentatives'},{i:'📊',v:'78%',l:'Réussite'},{i:'🏆',v:'312',l:'Certificats'},{i:'⏱️',v:'14 min',l:'Durée moyenne'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{s.v}}</strong><small>{{s.l}}</small></article>}</div><section class="card card-p"><div class="tab-bar"><button type="button" class="tab-item" [class.active]="filter()==='all'" (click)="filter.set('all')">Tous</button><button type="button" class="tab-item" [class.active]="filter()==='qcm'" (click)="filter.set('qcm')">QCM</button><button type="button" class="tab-item" [class.active]="filter()==='examen'" (click)="filter.set('examen')">Examens</button><button type="button" class="tab-item" [class.active]="filter()==='devoir'" (click)="filter.set('devoir')">Devoirs</button></div></section><section class="card"><div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>Quiz / Examen</th><th>Cours associé</th><th>Type</th><th>Tentatives</th><th>Score moy.</th><th>Réussite</th><th>Actions</th></tr></thead><tbody>@for(r of rows;track r.name){@if(visible(r)){<tr><td><strong>{{r.name}}</strong></td><td>{{r.course}}</td><td><span class="pill" [class.pill-blue]="r.type==='qcm'" [class.pill-violet]="r.type==='examen'" [class.pill-orange]="r.type==='devoir'">{{r.type}}</span></td><td>{{r.attempts}}</td><td><span class="score">{{r.score}}</span></td><td>{{r.success}}</td><td><button class="btn btn-admin-ghost" type="button">📊</button></td></tr>}}</tbody></table></div></section></main>
+<header class="page-header admin-header"><div><h1>📝 Quiz & Examens</h1><p>{{ total() }} quiz@if (attemptsTotal() !== null) { · {{ attemptsTotal() }} tentatives}</p></div><label class="search-bar"><input placeholder="Rechercher…" [value]="search()" (input)="onSearch($any($event.target).value)"/></label><button class="icon-btn" type="button">🔔</button></header>
+<main class="page-content"><div class="grid-5">
+  <!-- Compteurs fournis par l'API. Réussite globale, certificats et durée moyenne : aucun agrégat dans l'API : TODO(api). Les moyennes et taux de réussite par quiz viennent de GET /quizzes/{id}/stats. -->
+  @for(s of [{i:'📝',v:total(),l:'Quiz total'},{i:'✅',v:attemptsTotal(),l:'Tentatives'},{i:'📊',v:undefined,l:'Réussite'},{i:'🏆',v:undefined,l:'Certificats'},{i:'⏱️',v:undefined,l:'Durée moyenne'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{s.v ?? '—'}}</strong><small>{{s.l}}</small></article>}</div>
+<section class="card card-p"><div class="tab-bar">@for (t of tabs; track t.id) {<button type="button" class="tab-item" [class.active]="filter()===t.id" (click)="setFilter(t.id)">{{ t.label }}</button>}</div></section>
+<section class="card">
+  @if (loading()) { <p class="state" aria-busy="true">Chargement des quiz…</p> }
+  @else if (error()) { <div class="state"><p role="alert">{{ error() }}</p><button type="button" class="btn btn-admin-ghost" (click)="reload()">Réessayer</button></div> }
+  @else if (items().length === 0) { <p class="state">Aucun quiz ne correspond à ces filtres.</p> }
+  @else {
+  <div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>Quiz / Examen</th><th>Cours associé</th><th>Type</th><th>Statut</th><th>Tentatives</th><th>Score moy.</th><th>Réussite</th><th>Actions</th></tr></thead><tbody>
+    @for(r of items();track r.id){<tr><td><strong>{{r.title}}</strong></td><td>{{ courseTitle(r) }}</td><td><span class="pill" [class.pill-blue]="r.type==='qcm'||r.type==='quiz'" [class.pill-violet]="r.type==='exam'" [class.pill-orange]="r.type==='assignment'">{{ typeLabels[r.type] }}</span></td><td>{{ statusLabels[r.status] }}</td><td>{{ attemptCount(r) }}</td>
+      <td>@if (stats()[r.id]; as s) {<span class="score">{{ s.averageScore | number:'1.0-1' }}</span>} @else {—}</td>
+      <td>@if (stats()[r.id]; as s) { {{ s.successRate | number:'1.0-1' }}% } @else {—}</td>
+      <td><button class="btn btn-admin-ghost" type="button" aria-label="Voir les tentatives" (click)="openDetail(r)">📊</button></td></tr>}
+  </tbody></table></div>
+  <div class="pager"><button type="button" [disabled]="page()<=1" (click)="goToPage(page()-1)">←</button><span>Page {{ page() }} / {{ totalPages() || 1 }} · {{ total() }} quiz</span><button type="button" [disabled]="page()>=totalPages()" (click)="goToPage(page()+1)">→</button></div>
+  }
+</section></main>
+
+@if (detail(); as q) {<div class="modal-bg" (click)="detail.set(null)"><div class="modal-inner wide" role="dialog" aria-modal="true" (click)="$event.stopPropagation()"><h3>📊 {{ q.title }}</h3>
+  <p class="muted">{{ courseTitle(q) }} · {{ typeLabels[q.type] }} · {{ q.questionCount }} questions · {{ q.durationMinutes }} min · {{ q.attemptLimit ? q.attemptLimit + ' tentative(s) max' : 'tentatives illimitées' }}</p>
+  @if (stats()[q.id]; as s) { <p>Moyenne <strong>{{ s.averageScore | number:'1.0-1' }}%</strong> · Réussite (≥70%) <strong>{{ s.successRate | number:'1.0-1' }}%</strong></p> }
+  @if (detailLoading()) { <p aria-busy="true">Chargement…</p> }
+  @else if (detailError()) { <p class="err" role="alert">{{ detailError() }}</p> }
+  @else if (detailAttempts().length === 0) { <p class="state">Aucune tentative.</p> }
+  @for (a of detailAttempts(); track a.id) {<article class="row"><div><strong>{{ a.student?.name ?? 'Étudiant' }}</strong><small>{{ a.startedAt | date:'dd/MM/yyyy HH:mm' }} · {{ attemptLabels[a.status] }}</small></div>@if (a.status !== 'in_progress') {<strong>{{ toNumber(a.percentage) | number:'1.0-1' }}%</strong>}</article>}
+  <div class="pager"><button type="button" [disabled]="detailPage()<=1" (click)="goToDetailPage(detailPage()-1)">←</button><span>Page {{ detailPage() }} / {{ detailPages() || 1 }}</span><button type="button" [disabled]="detailPage()>=detailPages()" (click)="goToDetailPage(detailPage()+1)">→</button></div>
+  <div class="actions"><button type="button" class="btn btn-admin-ghost" (click)="detail.set(null)">Fermer</button></div>
+</div></div>}

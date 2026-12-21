@@ -4,6 +4,7 @@ export const ADMIN_ROUTES: Routes = [
   { path: 'users', loadComponent: () => import('./users/users.component').then(m => m.UsersComponent) },
   { path: 'courses', loadComponent: () => import('./courses/courses.component').then(m => m.CoursesComponent) },
   { path: 'enrollments', loadComponent: () => import('./enrollments/enrollments.component').then(m => m.EnrollmentsComponent) },
+  { path: 'live', loadComponent: () => import('./live/admin-live.component').then(m => m.AdminLiveComponent) },
   { path: 'exams', loadComponent: () => import('./exams/exams.component').then(m => m.ExamsComponent) },
   { path: 'badges', loadComponent: () => import('./badges/badges.component').then(m => m.BadgesComponent) },
   { path: 'moderation', loadComponent: () => import('./moderation/moderation.component').then(m => m.ModerationComponent) },

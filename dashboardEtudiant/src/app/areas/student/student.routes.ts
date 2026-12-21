@@ -7,6 +7,7 @@ export const STUDENT_ROUTES: Routes = [
   { path: 'quiz', loadComponent: () => import('./quiz/quiz.component').then(m => m.QuizComponent) },
   { path: 'badges', loadComponent: () => import('./badges/badges.component').then(m => m.BadgesComponent) },
   { path: 'forum', loadComponent: () => import('./forum/forum.component').then(m => m.ForumComponent) },
+  { path: 'live', loadComponent: () => import('./live/student-live.component').then(m => m.StudentLiveComponent) },
   { path: 'profile', loadComponent: () => import('./profile/profile.component').then(m => m.ProfileComponent) },
   { path: 'settings', loadComponent: () => import('./settings/settings.component').then(m => m.SettingsComponent) },
 ];

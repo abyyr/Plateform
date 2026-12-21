@@ -1,3 +1,153 @@
-<header class="page-header"><div><h1>📅 Planning & Sessions Live</h1><p>Mars 2026 · 8 sessions planifiées</p></div><div class="tab-bar"><button type="button" class="active">Mois</button><button type="button">Semaine</button><button type="button">Liste</button></div><button type="button" class="btn btn-primary" (click)="createModal.set(true)">＋ Planifier une session</button></header>
-<main class="page-content"><div class="grid-5">@for(s of [{i:'🎬',v:'5',l:'Lives'},{i:'🎓',v:'2',l:'Examens'},{i:'🤝',v:'4',l:'Office hours'},{i:'📡',v:'3',l:'Séminaires'},{i:'⏱️',v:'28h',l:'Total'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{s.v}}</strong><small>{{s.l}}</small></article>}</div><div class="alert"><span>🔴</span><div><strong>Session live dans 45 minutes — UX/UI Design Avancé</strong><small>Aujourd'hui 10h00 – 12h00 · 42 inscrits</small></div><button type="button" class="btn">Lancer la salle</button></div><div class="plan-layout"><section class="cal-card"><div class="cal-head"><h2>Mars 2026</h2><div class="legend"><span><i class="live"></i>Live</span><span><i class="exam"></i>Examen</span><span><i class="office"></i>Office</span></div></div><div class="dow">@for(d of ['L','M','M','J','V','S','D'];track $index){<span>{{d}}</span>}</div><div class="cal-grid">@for(d of days;track d){<button type="button" [class.today]="d===16" [class.live]="live.includes(d)" [class.exam]="exams.includes(d)" [class.office]="office.includes(d)" (click)="open(d)">{{d}}</button>}</div></section><aside><h2>Sessions à venir</h2><article class="session"><small>🔴 Dans 45 min</small><strong>UX/UI Design Avancé — Live Figma</strong><p>42 inscrits · 2h</p><button type="button" class="btn btn-primary">Lancer</button></article><article class="session"><small>Office hours</small><strong>Q&A — Questions étudiants</strong><p>Aujourd'hui 14h00</p></article></aside></div></main>
-@if(modal()){<div class="modal-bg" (click)="modal.set(null)"><div class="modal-inner" (click)="$event.stopPropagation()"><button type="button" class="close" (click)="modal.set(null)">×</button><h2>{{modal().title}}</h2><p>{{modal().day}} mars 2026</p><button type="button" class="btn btn-primary" (click)="modal.set(null)">Fermer</button></div></div>}@if(createModal()){<div class="modal-bg" (click)="createModal.set(false)"><div class="modal-inner" (click)="$event.stopPropagation()"><h2>Planifier une session</h2><label>Titre<input class="form-input"/></label><label>Date<input class="form-input" type="date"/></label><div class="actions"><button type="button" class="btn" (click)="createModal.set(false)">Annuler</button><button type="button" class="btn btn-primary" (click)="createModal.set(false)">Créer</button></div></div></div>}
+<header class="page-header">
+  <div><h1>📅 Planning &amp; Sessions</h1><p>{{ rangeLabel() }} · {{ sessions().length }} session(s)</p></div>
+  <div class="tab-bar" role="group" aria-label="Vue du calendrier">
+    @for (option of views; track option.id) {
+      <button type="button" [class.active]="view() === option.id" (click)="setView(option.id)">{{ option.label }}</button>
+    }
+  </div>
+  <button type="button" class="btn btn-primary" [disabled]="courseLoading() || courses().length === 0" (click)="openCreate()">＋ Planifier une session</button>
+</header>
+
+<main class="page-content">
+  @if (notice(); as message) {
+    <div class="alert" [class.err]="message.kind === 'err'" [attr.role]="message.kind === 'err' ? 'alert' : 'status'">{{ message.text }}</div>
+  }
+  @if (courseError()) {
+    <div class="alert" role="alert">{{ courseError() }} <button type="button" class="btn" (click)="reloadCourses()">Réessayer</button></div>
+  }
+
+  <div class="plan-layout">
+    <section class="cal-card">
+      <div class="cal-head">
+        <h2>{{ rangeLabel() }}</h2>
+        <button type="button" class="btn" aria-label="Période précédente" (click)="navigate(-1)">‹</button>
+        <button type="button" class="btn" (click)="goToToday()">Aujourd’hui</button>
+        <button type="button" class="btn" aria-label="Période suivante" (click)="navigate(1)">›</button>
+      </div>
+      @if (loading()) {
+        <p class="schedule-state" aria-busy="true">Chargement des sessions…</p>
+      } @else if (error()) {
+        <div class="schedule-state" role="alert"><p>{{ error() }}</p><button type="button" class="btn" (click)="reload()">Réessayer</button></div>
+      } @else if (view() === 'day') {
+        <div>
+          @for (session of sessionsOn(visibleDates()[0]); track session.id) {
+            <article class="session">
+              <small>{{ typeLabel(session.type) }} · {{ statusLabel(session.status) }}</small>
+              <strong>{{ session.startsAt | date:'shortTime' }} · {{ session.title }}</strong>
+              <button type="button" class="btn" (click)="openSession(session)">Détails et actions</button>
+            </article>
+          }
+          @if (sessionsOn(visibleDates()[0]).length === 0) { <p class="schedule-state">Aucune session à cette date.</p> }
+        </div>
+      } @else {
+        <div class="dow">@for (day of ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim']; track $index) { <span>{{ day }}</span> }</div>
+        <div class="cal-grid" [class.week-grid]="view() === 'week'">
+          @for (date of visibleDates(); track dateKey(date)) {
+            <button type="button" [class]="calendarClass(date)" [class.today]="isToday(date)" (click)="chooseDate(date)">
+              <strong>{{ date.getDate() }}</strong>
+            </button>
+          }
+        </div>
+      }
+    </section>
+
+    <aside>
+      <h2>Sessions du {{ selectedDate() | date:'longDate' }}</h2>
+      @if (error()) {
+        <p class="schedule-state" role="alert">{{ error() }}</p>
+      } @else if (loading() && sessions().length === 0) {
+        <p aria-busy="true">Chargement…</p>
+      } @else if (sessionsOn(selectedDate()).length === 0) {
+        <p class="muted">Aucune session à cette date.</p>
+      } @else {
+        @for (session of sessionsOn(selectedDate()); track session.id) {
+          <article class="session">
+            <small>{{ typeLabel(session.type) }} · {{ statusLabel(session.status) }}</small>
+            <strong>{{ session.startsAt | date:'shortTime' }} · {{ session.title }}</strong>
+            <p>{{ courseTitle(session.courseId) }} · {{ session.startsAt | date:'shortTime' }}–{{ session.endsAt | date:'shortTime' }}</p>
+            <button type="button" class="btn" (click)="openSession(session)">Détails et actions</button>
+          </article>
+        }
+      }
+    </aside>
+  </div>
+</main>
+
+@if (selectedSession(); as session) {
+  <div class="modal-bg" (click)="selectedSession.set(null)">
+    <section class="modal-inner" role="dialog" aria-modal="true" aria-labelledby="detail-title" (click)="$event.stopPropagation()">
+      <button type="button" class="close" aria-label="Fermer" (click)="selectedSession.set(null)">×</button>
+      <h2 id="detail-title">{{ session.title }}</h2>
+      <p class="modal-sub">{{ courseTitle(session.courseId) }} · {{ typeLabel(session.type) }} · {{ statusLabel(session.status) }}</p>
+      <p>{{ session.startsAt | date:'fullDate' }} · {{ session.startsAt | date:'shortTime' }}–{{ session.endsAt | date:'shortTime' }}</p>
+      <p>{{ session.roomOrUrl }}</p>
+      <div class="actions">
+        @if (canStart(session)) { <button type="button" class="btn btn-primary" [disabled]="actionBusyId() !== null" (click)="startSession(session)">Lancer</button> }
+        @if (canRemind(session)) { <button type="button" class="btn" [disabled]="actionBusyId() !== null" (click)="remindParticipants(session)">{{ actionBusyId() === session.id ? 'Envoi…' : 'Rappel' }}</button> }
+        @if (canComplete(session)) { <button type="button" class="btn" [disabled]="actionBusyId() !== null" (click)="completeSession(session)">Terminer</button> }
+        @if (canCancel(session)) { <button type="button" class="btn" [disabled]="actionBusyId() !== null" (click)="cancelSession(session)">Annuler la session</button> }
+        @if (session.status === 'scheduled') { <button type="button" class="btn" [disabled]="actionBusyId() !== null" (click)="openEdit(session)">Modifier</button> }
+        @if (canDelete(session)) {
+          @if (confirmDeleteId() === session.id) {
+            <span>Confirmer la suppression ?</span>
+            <button type="button" class="btn btn-danger" [disabled]="actionBusyId() !== null" (click)="deleteSession(session)">Confirmer</button>
+            <button type="button" class="btn" (click)="confirmDeleteId.set(null)">Garder</button>
+          } @else {
+            <button type="button" class="btn btn-danger" [disabled]="actionBusyId() !== null" (click)="askDelete(session)">Supprimer</button>
+          }
+        }
+      </div>
+    </section>
+  </div>
+}
+
+@if (formOpen()) {
+  <div class="modal-bg" (click)="closeForm()">
+    <section class="modal-inner" role="dialog" aria-modal="true" aria-labelledby="form-title" (click)="$event.stopPropagation()">
+      <button type="button" class="close" aria-label="Fermer" [disabled]="formBusy()" (click)="closeForm()">×</button>
+      <h2 id="form-title">{{ editingId() ? 'Modifier la session' : 'Planifier une session' }}</h2>
+      <p class="modal-sub">Les heures sont saisies dans votre fuseau local et converties au format UTC par l’application.</p>
+      @if (courseLoading()) {
+        <p aria-busy="true">Chargement des cours…</p>
+      } @else if (courses().length === 0) {
+        <p role="alert">{{ courseError() ?? 'Aucun cours disponible pour planifier une session.' }}</p>
+      } @else {
+        <div class="form-grid">
+          <label class="full">Titre
+            <input class="form-input" [value]="draft().title" (input)="updateDraft('title', $any($event.target).value)" [disabled]="formBusy()" />
+            @if (fieldErrors().title) { <small role="alert">{{ fieldErrors().title }}</small> }
+          </label>
+          <label class="full">Cours
+            <select class="form-input" [value]="draft().courseId" (change)="updateDraft('courseId', $any($event.target).value)" [disabled]="formBusy() || !!editingId()">
+              @for (course of courses(); track course.id) { <option [value]="course.id">{{ course.title }}</option> }
+            </select>
+            @if (fieldErrors().courseId) { <small role="alert">{{ fieldErrors().courseId }}</small> }
+          </label>
+          <label>Type
+            <select class="form-input" [value]="draft().type" (change)="updateDraft('type', $any($event.target).value)" [disabled]="formBusy()">
+              @for (type of types; track type.id) { <option [value]="type.id">{{ type.label }}</option> }
+            </select>
+            @if (fieldErrors().type) { <small role="alert">{{ fieldErrors().type }}</small> }
+          </label>
+          <label>Lieu ou lien
+            <input class="form-input" [value]="draft().roomOrUrl" (input)="updateDraft('roomOrUrl', $any($event.target).value)" [disabled]="formBusy()" />
+            @if (fieldErrors().roomOrUrl) { <small role="alert">{{ fieldErrors().roomOrUrl }}</small> }
+          </label>
+          <label>Début
+            <input class="form-input" type="datetime-local" [value]="draft().startsAt" (input)="updateDraft('startsAt', $any($event.target).value)" [disabled]="formBusy()" />
+            @if (fieldErrors().startsAt) { <small role="alert">{{ fieldErrors().startsAt }}</small> }
+          </label>
+          <label>Fin
+            <input class="form-input" type="datetime-local" [value]="draft().endsAt" (input)="updateDraft('endsAt', $any($event.target).value)" [disabled]="formBusy()" />
+            @if (fieldErrors().endsAt) { <small role="alert">{{ fieldErrors().endsAt }}</small> }
+          </label>
+        </div>
+        @if (notice(); as message) { <p class="alert" role="alert">{{ message.text }}</p> }
+        <div class="actions">
+          <button type="button" class="btn" [disabled]="formBusy()" (click)="closeForm()">Fermer</button>
+          <button type="button" class="btn btn-primary" [disabled]="formBusy()" (click)="saveSession()">{{ formBusy() ? 'Enregistrement…' : editingId() ? 'Enregistrer' : 'Créer' }}</button>
+        </div>
+      }
+    </section>
+  </div>
+}

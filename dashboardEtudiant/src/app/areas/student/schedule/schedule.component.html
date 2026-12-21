@@ -1,16 +1,83 @@
-<header class="hdr"><h1>Planning</h1><div class="view-switch">@for(v of ['Jour','Semaine','Mois'];track v){<button type="button" [class.active]="view()===v" (click)="setView(v)">{{v}}</button>}</div><button class="ibtn" type="button">🔔</button></header>
+<header class="hdr">
+  <div><h1>Planning</h1><p>{{ rangeLabel() }} · {{ sessions().length }} session(s)</p></div>
+  <div class="view-switch" role="group" aria-label="Vue du calendrier">
+    @for (option of viewOptions; track option.id) {
+      <button type="button" [class.active]="view() === option.id" (click)="setView(option.id)">{{ option.label }}</button>
+    }
+  </div>
+</header>
+
+@if (realtimeNotice()) { <p class="schedule-state" role="status">{{ realtimeNotice() }}</p> }
+
 <main class="page">
-  <div class="alert-bar"><span>⚠️</span><div><strong>Examen dans 2 jours</strong><p>Motion Design avec CSS · Mercredi 18 mars à 14h00</p></div><button type="button">Voir l’examen</button></div>
   <div class="layout">
     <section class="calendar card-shell">
-      <div class="cal-hdr"><h2>Mars 2026</h2><div><button type="button">‹</button><button type="button">›</button><button type="button" class="add">＋ Ajouter</button></div></div>
-      <div class="dow">@for(d of ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];track d){<span>{{d}}</span>}</div>
-      <div class="grid">@for(day of days;track day){<button type="button" [class.today]="day===16" [class.has]="events[day]" (click)="open(day)"><span>{{day}}</span>@if(events[day]){<em [class]="events[day].color">{{events[day].title}}</em>}</button>}</div>
+      <div class="cal-hdr">
+        <h2>{{ rangeLabel() }}</h2>
+        <button type="button" aria-label="Période précédente" (click)="navigate(-1)">‹</button>
+        <button type="button" class="add" (click)="goToToday()">Aujourd’hui</button>
+        <button type="button" aria-label="Période suivante" (click)="navigate(1)">›</button>
+      </div>
+      @if (loading()) {
+        <p class="schedule-state" aria-busy="true">Chargement des sessions…</p>
+      } @else if (error()) {
+        <div class="schedule-state error" role="alert"><p>{{ error() }}</p><button type="button" class="add" (click)="reload()">Réessayer</button></div>
+      } @else if (view() === 'day') {
+        <div class="side">
+          @for (session of sessionsOn(visibleDates()[0]); track session.id) {
+            <button type="button" class="session" (click)="selectedSession.set(session)">
+              <time>{{ session.startsAt | date:'shortTime' }}</time><span><strong>{{ session.title }}</strong><small>{{ typeLabel(session.type) }} · {{ statusLabel(session.status) }}</small></span>
+            </button>
+          }
+          @if (sessionsOn(visibleDates()[0]).length === 0) { <p class="schedule-state">Aucune session à cette date.</p> }
+        </div>
+      } @else {
+        <div class="dow">@for (day of ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim']; track day) { <span>{{ day }}</span> }</div>
+        <div class="grid" [class.week-grid]="view() === 'week'">
+          @for (date of visibleDates(); track dateKey(date)) {
+            <button type="button" [class.today]="isToday(date)" [class.selected]="dateKey(date) === dateKey(selectedDate())" (click)="chooseDate(date)">
+              <span>{{ date.getDate() }}</span>
+              @for (session of sessionsOn(date).slice(0, 2); track session.id) {
+                <em [class]="eventClass(session.type)">{{ session.startsAt | date:'shortTime' }} {{ session.title }}</em>
+              }
+              @if (sessionsOn(date).length > 2) { <em>+{{ sessionsOn(date).length - 2 }} autre(s)</em> }
+            </button>
+          }
+        </div>
+      }
     </section>
-    <aside class="side">
-      <section class="card-shell"><h3>Prochaines séances</h3><div class="session"><b>10:30</b><div><strong>UX/UI Live</strong><small>Amphithéâtre · 90 min</small></div></div><div class="session"><b>14:00</b><div><strong>Examen Motion</strong><small>Salle virtuelle · 60 min</small></div></div></section>
-      <section class="card-shell stats"><div><span>📅</span><strong>8</strong><small>Sessions</small></div><div><span>🎓</span><strong>4</strong><small>Cours</small></div></section>
+
+    <aside class="side card-shell">
+      <h3>Sessions du {{ selectedDate() | date:'longDate' }}</h3>
+      @if (error()) {
+        <p class="muted" role="alert">{{ error() }}</p>
+      } @else if (loading() && sessions().length === 0) {
+        <p aria-busy="true">Chargement…</p>
+      } @else if (sessionsOn(selectedDate()).length === 0) {
+        <p class="muted">Aucune session à cette date.</p>
+      } @else {
+        @for (session of sessionsOn(selectedDate()); track session.id) {
+          <button type="button" class="session" (click)="selectedSession.set(session)">
+            <time>{{ session.startsAt | date:'short' }}</time>
+            <span><strong>{{ session.title }}</strong><small>{{ typeLabel(session.type) }} · {{ statusLabel(session.status) }}</small></span>
+          </button>
+        }
+      }
     </aside>
   </div>
-  @if(selected()){<div class="modal-bg" (click)="selected.set(null)"><div class="modal" (click)="$event.stopPropagation()"><button class="close" type="button" (click)="selected.set(null)">×</button><h3>{{selected().title}}</h3><p>{{selected().day}} mars 2026</p><button type="button" class="primary">Rejoindre la session</button></div></div>}
 </main>
+
+@if (selectedSession(); as session) {
+  <div class="modal-bg" (click)="selectedSession.set(null)">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="session-title" (click)="$event.stopPropagation()">
+      <button class="close" type="button" aria-label="Fermer" (click)="selectedSession.set(null)">×</button>
+      <h2 id="session-title">{{ session.title }}</h2>
+      <p>{{ typeLabel(session.type) }} · {{ statusLabel(session.status) }}</p>
+      <p>{{ session.startsAt | date:'fullDate' }} · {{ session.startsAt | date:'shortTime' }} – {{ session.endsAt | date:'shortTime' }}</p>
+      <p>{{ session.roomOrUrl }}</p>
+      @if (isExternalUrl(session.roomOrUrl)) {
+        <a class="join-link" [href]="session.roomOrUrl" target="_blank" rel="noopener noreferrer">Ouvrir le lien de la session</a>
+      }
+    </section>
+  </div>
+}

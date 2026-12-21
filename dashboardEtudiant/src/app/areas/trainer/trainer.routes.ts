@@ -7,6 +7,8 @@ export const TRAINER_ROUTES: Routes = [
   { path: 'schedule', loadComponent: () => import('./schedule/schedule.component').then(m => m.ScheduleComponent) },
   { path: 'quiz', loadComponent: () => import('./quiz/quiz.component').then(m => m.QuizComponent) },
   { path: 'statistics', loadComponent: () => import('./statistics/statistics.component').then(m => m.StatisticsComponent) },
-  { path: 'forum', loadComponent: () => import('./forum/forum.component').then(m => m.ForumComponent) },
+  { path: 'session-analytics', loadComponent: () => import('./session-analytics/session-analytics.component').then(m => m.SessionAnalyticsComponent) },
+  { path: 'forum', loadComponent: () => import('./forum/forum.component').then(m => m.TrainerForumComponent) },
+  { path: 'live', loadComponent: () => import('./live/trainer-live.component').then(m => m.TrainerLiveComponent) },
   { path: 'profile', loadComponent: () => import('./profile/profile.component').then(m => m.ProfileComponent) },
 ];

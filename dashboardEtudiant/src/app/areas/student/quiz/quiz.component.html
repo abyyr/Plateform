@@ -1,14 +1,87 @@
-<header class="hdr"><h1>Quiz & Examens</h1><div class="tabs"><button type="button" class="active">Liste</button><button type="button">Mes résultats</button></div><button class="ibtn" type="button">🔔</button></header>
+<header class="hdr"><h1>Quiz & Examens</h1><div class="tabs"><button type="button" [class.active]="tab()==='list'" (click)="setTab('list')">Liste</button><button type="button" [class.active]="tab()==='results'" (click)="setTab('results')">Mes résultats</button></div><button class="ibtn" type="button">🔔</button></header>
 <main class="page">
-  <section class="exam-alert"><span>📝</span><div><h2>Examen à venir : Fondamentaux UX/UI</h2><p>Mercredi 18 mars · 14h00 · 60 min</p></div><button type="button" (click)="start()">Préparer</button></section>
-  <section class="stats"><article><span>🧠</span><strong>12</strong><small>Quiz complétés</small></article><article><span>🎯</span><strong>82%</strong><small>Moyenne</small></article><article><span>⚡</span><strong>1 240</strong><small>XP gagnés</small></article></section>
-  <h2 class="section-title">Quiz disponibles</h2>
-  <div class="quiz-grid">@for(q of ['Contrastes & Accessibilité','Wireframing Figma','Principes UX','Prototypage'];track q){<article class="qcard"><span class="qtag">DÉBUTANT</span><div class="qico">🧠</div><h3>{{q}}</h3><p>UX/UI Design Fondamentaux</p><div class="qmeta"><span>5 questions</span><span>15 min</span></div><button type="button" (click)="start()">Commencer</button></article>}</div>
+  @if (listNotice()) { <p class="state" role="status">{{ listNotice() }}</p> }
+  <!-- TODO(api) : la bannière « Examen à venir » (séance planifiée) relève du module sessions et a été retirée ; Moyenne et XP : agrégats/gamification absents de l'API. -->
+  <section class="stats"><article><span>🧠</span><strong>{{ completed() ?? '—' }}</strong><small>Quiz complétés</small></article><article><span>🎯</span><strong>—</strong><small>Moyenne</small></article><article><span>⚡</span><strong>—</strong><small>XP gagnés</small></article></section>
+
+  @if (tab() === 'list') {
+    <h2 class="section-title">Quiz disponibles</h2>
+    @if (listLoading()) { <p class="state" aria-busy="true">Chargement des quiz…</p> }
+    @else if (listError()) { <div class="state"><p role="alert">{{ listError() }}</p><button type="button" class="retry" (click)="loadQuizzes()">Réessayer</button></div> }
+    @else if (quizzes().length === 0) { <p class="state">Aucun quiz disponible. Inscrivez-vous à un cours pour accéder à ses quiz.</p> }
+    @else {
+      <div class="quiz-grid">@for(q of quizzes();track q.id){<article class="qcard"><span class="qtag">{{ typeLabels[q.type] }}</span><div class="qico">{{ typeIcons[q.type] }}</div><h3>{{q.title}}</h3><p>{{ q.attemptLimit ? q.attemptLimit + ' tentative(s) max' : 'Tentatives illimitées' }}</p><div class="qmeta"><span>{{q.questionCount}} questions</span><span>{{q.durationMinutes}} min</span></div><button type="button" (click)="start(q)">Commencer</button></article>}</div>
+      <div class="pager"><button type="button" [disabled]="quizPage()<=1" (click)="goToQuizPage(quizPage()-1)">←</button><span>Page {{ quizPage() }} / {{ quizPages() || 1 }}</span><button type="button" [disabled]="quizPage()>=quizPages()" (click)="goToQuizPage(quizPage()+1)">→</button></div>
+    }
+  } @else {
+    <h2 class="section-title">Mes résultats</h2>
+    @if (resultsLoading()) { <p class="state" aria-busy="true">Chargement…</p> }
+    @else if (resultsError()) { <div class="state"><p role="alert">{{ resultsError() }}</p><button type="button" class="retry" (click)="loadResults()">Réessayer</button></div> }
+    @else if (attempts().length === 0) { <p class="state">Vous n'avez encore passé aucun quiz.</p> }
+    @else {
+      <div class="results-list">@for (a of attempts(); track a.id) {<article class="result-row">
+        <div><strong>{{ a.quiz?.title ?? 'Quiz' }}</strong><small>{{ a.startedAt | date:'dd/MM/yyyy HH:mm' }}</small></div>
+        <span class="status" [class.pending]="a.status==='submitted'" [class.done]="a.status==='corrected'">{{ statusLabels[a.status] }}</span>
+        @if (a.status === 'corrected') { <strong class="pct">{{ toNumber(a.percentage) | number:'1.0-1' }}%</strong> }
+        @else if (a.status === 'submitted') { <small class="pct">en attente</small> }
+        @if (a.status === 'in_progress') { <button type="button" (click)="resume(a)">Reprendre</button> } @else { <button type="button" (click)="viewResult(a)">Voir</button> }
+      </article>}</div>
+      <div class="pager"><button type="button" [disabled]="attemptPage()<=1" (click)="goToResultsPage(attemptPage()-1)">←</button><span>Page {{ attemptPage() }} / {{ attemptPages() || 1 }}</span><button type="button" [disabled]="attemptPage()>=attemptPages()" (click)="goToResultsPage(attemptPage()+1)">→</button></div>
+    }
+  }
 </main>
+
 @if(playerOpen()){
-  <div class="overlay"><header><button type="button" (click)="close()">← Retour</button><h2>{{questions[current()].q}}</h2><strong>15:00</strong></header>
-    @if(!finished()){
-      <main class="player"><div class="dots">@for(q of questions;track $index){<i [class.current]="$index===current()" [class.done]="$index<current()"></i>}</div><section class="question"><small>Question {{current()+1}} sur {{questions.length}}</small><h2>{{questions[current()].q}}</h2><div class="options">@for(o of questions[current()].options;track o;let i=$index){<button type="button" [class.correct]="selected()!==null&&i===questions[current()].correct" [class.wrong]="selected()===i&&i!==questions[current()].correct" (click)="answer(i)"><b>{{['A','B','C','D'][i]}}</b><span>{{o}}</span></button>}</div>@if(selected()!==null){<p class="feedback">{{selected()===questions[current()].correct?'✓ Correct !':'✗ Incorrect.'}} {{questions[current()].explanation}}</p>}</section><footer><button type="button" [disabled]="current()===0" (click)="current.update(v=>v-1)">Précédent</button><button type="button" class="next" (click)="next()">{{current()===questions.length-1?'Terminer':'Suivant'}} →</button></footer></main>
-    }@else{<main class="result"><span>🎉</span><strong>{{score()}}%</strong><h2>Excellent travail, Amira !</h2><p>Tu maîtrises ce sujet !</p><button type="button" (click)="close()">Retour aux quiz</button></main>}
+  <div class="overlay" role="dialog" aria-modal="true">
+    <header><button type="button" (click)="closePlayer()">← Retour</button><h2>{{ quiz()?.title ?? 'Quiz' }}</h2>
+      @if (attempt() && !result()) { <strong [class.late]="expired()" aria-live="off">{{ timeLabel() }}</strong> }</header>
+    @if (playerLoading()) { <main class="player"><p aria-busy="true">Préparation du quiz…</p></main> }
+    @else if (playerError()) { <main class="player"><p class="error" role="alert">{{ playerError() }}</p><button type="button" class="next" (click)="closePlayer()">Retour aux quiz</button></main> }
+    @else if (result(); as r) {
+      <main class="result">
+        <span>{{ r.status === 'corrected' ? '🎉' : '⏳' }}</span>
+        <strong>{{ toNumber(r.percentage) | number:'1.0-1' }}%</strong>
+        @if (r.status === 'corrected') { <h2>Quiz corrigé</h2> }
+        @else { <h2>En attente de correction</h2><p>Certaines réponses (réponse libre ou devoir) seront corrigées par le formateur. Ce score est provisoire.</p> }
+        @if (r.feedback) { <p class="feedback-box"><strong>Commentaire du formateur :</strong> {{ r.feedback }}</p> }
+        <section class="review">
+          @if (reviewLoading()) { <p aria-busy="true">Chargement de la correction…</p> }
+          @for (item of reviewItems(); track item.question.id; let i = $index) {
+            <article class="review-item" [class.ok]="item.verdict === true" [class.ko]="item.verdict === false">
+              <h3>{{ i + 1 }}. {{ item.question.text }}</h3>
+              <p><span class="lbl">Votre réponse</span> {{ item.given }}</p>
+              @if (item.manual) { <p class="pending-note">⏳ {{ r.status === 'corrected' ? 'Corrigé par le formateur' : 'En attente de correction' }}</p> }
+              @else { <p><span class="lbl">{{ item.verdict ? '✓ Correct' : '✗ Bonne réponse' }}</span> @if (!item.verdict) { {{ item.correct }} }</p> }
+              @if (item.question.explanation) { <p class="explain">{{ item.question.explanation }}</p> }
+            </article>
+          }
+        </section>
+        <button type="button" (click)="closePlayer()">Retour aux quiz</button>
+      </main>
+    } @else if (attempt()) {
+      @let q = questions()[current()];
+      <main class="player">
+        <div class="dots">@for(x of questions();track x.id;let i=$index){<i [class.current]="i===current()" [class.done]="hasAnswer(x.id)" (click)="go(i)"></i>}</div>
+        @if (expired()) { <p class="error" role="alert">Temps écoulé. Vous pouvez tenter de soumettre ; le serveur décidera si la tentative est acceptée.</p> }
+        @if (queue?.fatalError(); as fatal) { <p class="error" role="alert">{{ fatal }}</p> }
+        <p class="sync" aria-live="polite">@if (queue?.offline()) { ⚠ Connexion perdue : {{ queue?.pendingCount() }} réponse(s) en attente d'envoi, nouvelle tentative automatique… } @else if ((queue?.pendingCount() ?? 0) > 0) { Enregistrement… } @else { ✓ Réponses enregistrées }</p>
+        @if (q) {
+        <section class="question"><small>Question {{current()+1}} sur {{questions().length}}</small><h2>{{q.text}}</h2>
+          @switch (q.type) {
+            @case ('single_choice') { <div class="options">@for(o of q.options;track $index;let i=$index){<button type="button" [class.selected]="isSelected(q,i)" (click)="chooseSingle(q,i)"><b>{{letters[i]}}</b><span>{{o}}</span></button>}</div> }
+            @case ('multiple_choice') { <div class="options">@for(o of q.options;track $index;let i=$index){<button type="button" [class.selected]="isSelected(q,i)" role="checkbox" [attr.aria-checked]="isSelected(q,i)" (click)="toggleMultiple(q,i)"><b>{{letters[i]}}</b><span>{{o}}</span></button>}</div><small>Plusieurs réponses possibles.</small> }
+            @case ('true_false') { <div class="options"><button type="button" [class.selected]="isBool(q,'true')" (click)="chooseBool(q,'true')"><b>V</b><span>Vrai</span></button><button type="button" [class.selected]="isBool(q,'false')" (click)="chooseBool(q,'false')"><b>F</b><span>Faux</span></button></div> }
+            @default { <textarea class="free" rows="6" [value]="textValue(q)" (input)="typeText(q, $any($event.target).value)" (blur)="go(current())" placeholder="Votre réponse…"></textarea><small>Cette réponse sera corrigée par le formateur.</small> }
+          }
+        </section>
+        }
+        @if (confirmSubmit()) { <p class="error" role="alert">{{ unanswered() }} question(s) sans réponse. <button type="button" (click)="submit(true)">Soumettre quand même</button> <button type="button" (click)="confirmSubmit.set(false)">Continuer</button></p> }
+        @if (submitError()) { <p class="error" role="alert">{{ submitError() }}</p> }
+        <footer><button type="button" [disabled]="current()===0" (click)="go(current()-1)">Précédent</button>
+          @if (current() < questions().length - 1) { <button type="button" class="next" (click)="go(current()+1)">Suivant →</button> }
+          @else { <button type="button" class="next" [disabled]="submitting()" (click)="submit()">{{ submitting() ? 'Envoi…' : 'Terminer et soumettre' }}</button> }
+        </footer>
+      </main>
+    }
   </div>
 }

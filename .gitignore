@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.angular/
+.env
+*.log
+__pycache__/
+venv/
+.venv/
+emotion-agent/reports/
+emotion-agent/photos_test/
+emotion-reports/
+.DS_Store

@@ -1,3 +1,63 @@
-<header class="page-header admin-header"><div><h1>🏆 Badges & Certificats</h1><p>312 certificats émis · 1 847 badges distribués</p></div><label class="search-bar"><input placeholder="Rechercher…"/></label><button class="icon-btn" type="button">🔔</button></header>
-<main class="page-content"><div class="grid-4">@for(s of [{i:'🏆',v:'312',l:'Certificats'},{i:'🥇',v:'1 847',l:'Badges distribués'},{i:'⬇️',v:'89%',l:'Téléchargements'},{i:'🏅',v:'12',l:'Types de badges'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{s.v}}</strong><small>{{s.l}}</small></article>}</div><div class="two"><section class="card card-p"><div class="card-title">🏆 Configuration des certificats <button type="button" class="btn btn-admin-primary" (click)="modal.set(true)">Personnaliser</button></div><div class="certificate"><small>Certificat de réussite</small><strong>DesignLMS</strong><p>certifie que</p><h3>[Nom de l'étudiant]</h3><span>a complété avec succès</span><b>[Nom du cours]</b></div></section><section class="card card-p"><div class="card-title">🥇 Badges disponibles</div><div class="badges">@for(b of badges;track b.name){<article><span>{{b.icon}}</span><strong>{{b.name}}</strong><small>{{b.count}}</small></article>}<article class="add"><span>➕</span><strong>Ajouter</strong></article></div></section></div><section class="card"><div class="card-title card-pad">Derniers certificats émis</div><div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>Étudiant</th><th>Cours</th><th>Score</th><th>Téléchargé</th><th>Action</th></tr></thead><tbody>@for(c of certificates;track c.student){<tr><td>{{c.student}}</td><td>{{c.course}}</td><td><span class="score">{{c.score}}</span></td><td><span class="pill pill-green">✅ Oui</span></td><td><button type="button" class="btn btn-admin-ghost">📥 PDF</button></td></tr>}</tbody></table></div></section></main>
-@if(modal()){<div class="modal-bg" (click)="modal.set(false)"><div class="modal-inner" (click)="$event.stopPropagation()"><h3>Personnaliser les certificats</h3><label>Nom organisme<input class="form-input" value="DesignLMS Academy"/></label><label>Signataire<input class="form-input" value="Directeur Pédagogique"/></label><div class="actions"><button type="button" class="btn btn-admin-ghost" (click)="modal.set(false)">Annuler</button><button type="button" class="btn btn-admin-primary" (click)="modal.set(false)">Sauvegarder</button></div></div></div>}
+<header class="page-header admin-header"><div><h1>🏆 Badges & Certificats</h1><p>{{ certTotal() ?? '—' }} certificats émis · {{ badgesTotal() ?? '—' }} types de badges</p></div><label class="search-bar"><input placeholder="Rechercher un badge…" [value]="search()" (input)="onSearch($any($event.target).value)"/></label><button class="icon-btn" type="button">🔔</button></header>
+<main class="page-content"><div class="grid-4">
+  <!-- TODO(api) : « Badges distribués » et « Téléchargements » : aucun agrégat dans l'API. -->
+  @for(s of [{i:'🏆',v:certTotal(),l:'Certificats'},{i:'🥇',v:undefined,l:'Badges distribués'},{i:'⬇️',v:undefined,l:'Téléchargements'},{i:'🏅',v:badgesTotal(),l:'Types de badges'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{s.v ?? '—'}}</strong><small>{{s.l}}</small></article>}</div>
+@if (notice(); as n) { <div class="notice" [class.ok]="n.kind==='ok'" [class.err]="n.kind==='err'" [attr.role]="n.kind==='err' ? 'alert' : 'status'">{{ n.text }}</div> }
+<div class="two"><section class="card card-p"><div class="card-title">🏆 Configuration des certificats <button type="button" class="btn btn-admin-primary" [disabled]="!config()" (click)="openConfig()">Personnaliser</button></div>
+  @if (configError()) { <p class="err" role="alert">{{ configError() }} <button type="button" class="link" (click)="loadConfig()">Réessayer</button></p> }
+  @else if (config(); as c) {<div class="certificate">@if (c.logoUrl) {<img [src]="c.logoUrl" alt="Logo" class="logo" />}<small>{{ c.subtitle }}</small><strong>{{ c.organism }}</strong><p>certifie que</p><h3>[Nom de l'étudiant]</h3><span>a complété avec succès</span><b>[Nom du cours]</b><small>Signé : {{ c.signatory }}{{ c.qrEnabled ? ' · QR de vérification activé' : '' }}</small></div>}
+  @else { <p class="state" aria-busy="true">Chargement…</p> }
+</section>
+<section class="card card-p"><div class="card-title">🥇 Badges disponibles</div>
+  @if (badgesLoading()) { <p class="state" aria-busy="true">Chargement…</p> }
+  @else if (badgesError()) { <div class="state"><p role="alert">{{ badgesError() }}</p><button type="button" class="btn btn-admin-ghost" (click)="reloadBadges()">Réessayer</button></div> }
+  @else { <div class="badges">@for(b of badges();track b.id){<article class="clickable" (click)="openEdit(b)"><span>@if (isImageIcon(b.icon)) {<img [src]="b.icon" alt="" class="icon-img" />} @else {{{ b.icon }}}</span><strong>{{b.name}}</strong><small>{{ ruleLabel(b.rule) }} · ⚡{{ b.xpReward }}{{ b.isLocked ? ' · 🔒' : '' }}</small></article>}<article class="add clickable" (click)="openCreate()"><span>➕</span><strong>Ajouter</strong></article></div>
+    @if (badges().length === 0 && search()) { <p class="state">Aucun badge ne correspond à cette recherche.</p> } }
+</section></div>
+<section class="card"><div class="card-title card-pad">Derniers certificats émis</div>
+  @if (certLoading()) { <p class="state" aria-busy="true">Chargement…</p> }
+  @else if (certError()) { <div class="state"><p role="alert">{{ certError() }}</p><button type="button" class="btn btn-admin-ghost" (click)="loadCertificates()">Réessayer</button></div> }
+  @else if (certificates().length === 0) { <p class="state">Aucun certificat émis pour l'instant.</p> }
+  @else {
+  <div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>Étudiant</th><th>Cours</th><th>Score</th><th>Téléchargé</th><th>Action</th></tr></thead><tbody>@for(c of certificates();track c.id){<tr><td>{{ c.student?.name ?? '—' }}</td><td>{{ c.course?.title ?? '—' }}</td><td><span class="score">{{ toNumber(c.score) | number:'1.0-1' }}</span></td><td><span class="pill" [class.pill-green]="c.downloadCount > 0">{{ c.downloadCount > 0 ? '✅ ' + c.downloadCount + ' fois' : 'Jamais' }}</span>@if (c.status === 'revoked') { <span class="pill pill-red">Révoqué</span> }</td><td class="row-actions"><button type="button" class="btn btn-admin-ghost" [disabled]="c.status==='revoked' || downloadingId()===c.id" (click)="download(c)">📥 PDF</button><button type="button" class="btn btn-admin-ghost" (click)="openResend(c)">✉ Renvoyer</button></td></tr>}</tbody></table></div>
+  <div class="pager"><button type="button" [disabled]="certPage()<=1" (click)="goToCertPage(certPage()-1)">←</button><span>Page {{ certPage() }} / {{ certPages() || 1 }}</span><button type="button" [disabled]="certPage()>=certPages()" (click)="goToCertPage(certPage()+1)">→</button></div>
+  }
+</section></main>
+
+@if (configDraft(); as d) {<div class="modal-bg" (click)="configDraft.set(null)"><div class="modal-inner" role="dialog" aria-modal="true" (click)="$event.stopPropagation()"><h3>Personnaliser les certificats</h3>
+  @if (configErrors().length > 0) { <ul class="err" role="alert">@for (e of configErrors(); track $index) {<li>{{ e }}</li>}</ul> }
+  <label>Nom organisme<input class="form-input" [value]="d.organism" (input)="patchConfig({organism: $any($event.target).value})"/></label>
+  <label>Sous-titre<input class="form-input" [value]="d.subtitle" (input)="patchConfig({subtitle: $any($event.target).value})"/></label>
+  <label>Signataire<input class="form-input" [value]="d.signatory" (input)="patchConfig({signatory: $any($event.target).value})"/></label>
+  <!-- TODO(api) : POST /uploads n'existe pas ; le logo se renseigne par URL (logoUrl). -->
+  <label>URL du logo<input class="form-input" placeholder="https://…" [value]="d.logoUrl" (input)="patchConfig({logoUrl: $any($event.target).value})"/></label>
+  <label class="check"><input type="checkbox" [checked]="d.qrEnabled" (change)="patchConfig({qrEnabled: $any($event.target).checked})"/> QR code de vérification sur le certificat</label>
+  <div class="actions"><button type="button" class="btn btn-admin-ghost" [disabled]="configBusy()" (click)="configDraft.set(null)">Annuler</button><button type="button" class="btn btn-admin-primary" [disabled]="configBusy()" (click)="saveConfig()">{{ configBusy() ? 'Enregistrement…' : 'Sauvegarder' }}</button></div>
+</div></div>}
+
+@if (draft(); as d) {<div class="modal-bg" (click)="draft.set(null)"><div class="modal-inner wide" role="dialog" aria-modal="true" (click)="$event.stopPropagation()"><h3>{{ d.id ? 'Modifier le badge' : 'Nouveau badge' }}</h3>
+  @if (draftErrors().length > 0) { <ul class="err" role="alert">@for (e of draftErrors(); track $index) {<li>{{ e }}</li>}</ul> }
+  <label>Nom<input class="form-input" [value]="d.name" (input)="patchDraft({name: $any($event.target).value})"/></label>
+  <label>Description<textarea class="form-input" rows="2" [value]="d.description" (input)="patchDraft({description: $any($event.target).value})"></textarea></label>
+  <label>Icône (emoji ou URL d'image)<input class="form-input" [value]="d.icon" (input)="patchDraft({icon: $any($event.target).value})"/></label>
+  <div class="row"><label>Récompense (XP)<input class="form-input" type="number" min="0" [value]="d.xpReward" (input)="patchDraft({xpReward: +$any($event.target).value})"/></label></div>
+  <fieldset><legend>Règle d'obtention</legend><div class="row">
+    <label>Critère<select class="form-input" (change)="patchDraft({ruleType: $any($event.target).value})">@for (t of ruleTypes; track t.id) {<option [value]="t.id" [selected]="t.id === d.ruleType">{{ t.label }}</option>}</select></label>
+    <label>Seuil (≥)<input class="form-input" type="number" min="1" [value]="d.ruleValue" (input)="patchDraft({ruleValue: +$any($event.target).value})"/></label></div></fieldset>
+  <label class="check"><input type="checkbox" [checked]="d.isLocked" (change)="patchDraft({isLocked: $any($event.target).checked})"/> Verrouillé (isLocked)</label>
+  @if (d.id) {
+    <fieldset><legend>Attribuer manuellement</legend><app-search-picker placeholder="Étudiant (2 caractères min.)" [fetch]="fetchStudents" (picked)="awardStudent.set($event)" />
+      <button type="button" class="btn btn-admin-ghost" [disabled]="!awardStudent() || draftBusy()" (click)="award()">Attribuer</button>
+      @if (awardMessage(); as m) { <p [class.ok]="m.kind==='ok'" [class.err]="m.kind==='err'" [attr.role]="m.kind==='err' ? 'alert' : 'status'">{{ m.text }}</p> }
+      <small class="muted">L'attribution n'est acceptée que si l'étudiant satisfait déjà la règle du badge.</small></fieldset>
+  }
+  <div class="actions">
+    @if (d.id) { @if (confirmDelete()) { <button type="button" class="btn btn-admin-ghost danger" [disabled]="draftBusy()" (click)="deleteBadge()">Confirmer la suppression</button> } @else { <button type="button" class="btn btn-admin-ghost danger" (click)="confirmDelete.set(true)">Supprimer</button> } }
+    <button type="button" class="btn btn-admin-ghost" [disabled]="draftBusy()" (click)="draft.set(null)">Annuler</button><button type="button" class="btn btn-admin-primary" [disabled]="draftBusy()" (click)="saveBadge()">{{ draftBusy() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
+</div></div>}
+
+@if (resendTarget(); as c) {<div class="modal-bg" (click)="resendTarget.set(null)"><div class="modal-inner" role="dialog" aria-modal="true" (click)="$event.stopPropagation()"><h3>Renvoyer le certificat</h3><p class="muted">{{ c.student?.name }} — {{ c.course?.title }}</p>
+  <label>Adresse e-mail (facultatif : l'adresse de l'étudiant par défaut)<input class="form-input" type="email" [value]="resendEmail()" (input)="resendEmail.set($any($event.target).value)"/></label>
+  @if (resendError()) { <p class="err" role="alert">{{ resendError() }}</p> }
+  <div class="actions"><button type="button" class="btn btn-admin-ghost" [disabled]="resendBusy()" (click)="resendTarget.set(null)">Annuler</button><button type="button" class="btn btn-admin-primary" [disabled]="resendBusy()" (click)="sendResend()">{{ resendBusy() ? 'Envoi…' : 'Renvoyer' }}</button></div>
+</div></div>}

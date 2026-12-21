@@ -1,0 +1,116 @@
+:host{display:block;position:fixed;inset:0;background:#0F0B1F;color:#EDE9FE;z-index:500;overflow:auto}
+.room{min-height:100%;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:14px;padding:12px 20px;background:rgba(255,255,255,.06);border-bottom:1px solid rgba(255,255,255,.1)}
+.title{font-size:16px}.sub{color:#A09BB8;font-size:12px;flex:1}.count{font-size:13px}
+.badge{background:#DC2626;color:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}.badge.warn{background:#D97706}
+.panel{margin:auto;max-width:520px;text-align:center;padding:40px 24px;display:flex;flex-direction:column;gap:14px;align-items:center}
+.panel h1{font-size:22px;margin:0}.countdown{font-family:'Poppins',sans-serif;font-size:40px;font-weight:800;margin:0}
+.err{background:rgba(220,38,38,.15);color:#FCA5A5;border-radius:12px;padding:10px 14px;font-size:13px}
+.warn-msg{background:rgba(217,119,6,.18);color:#FCD34D;border-radius:12px;padding:10px 14px;font-size:13px;margin:12px 20px 0}
+button,.link{border:0;border-radius:999px;padding:10px 20px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.12);color:#fff;font:inherit;text-decoration:none}
+button.primary,.primary{background:linear-gradient(135deg,#7C3AED,#A78BFA)}button.ghost{background:transparent;border:1.5px solid rgba(255,255,255,.25)}
+button:disabled{opacity:.6;cursor:not-allowed}
+.stage{flex:1;display:flex;flex-direction:column;min-height:0}
+
+// ── Zone centrale : vidéos à gauche, panneau d'analyse à droite ──
+.content{flex:1;display:flex;align-items:flex-start;min-height:0;gap:16px;padding:0 20px}
+.grid{flex:1;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;padding:16px 0;align-content:center;align-self:stretch}
+.grid ::ng-deep .tile{position:relative;aspect-ratio:16/9;background:#1A1533;border-radius:16px;overflow:hidden}
+.grid ::ng-deep .tile video{width:100%;height:100%;object-fit:cover;display:block}
+.grid ::ng-deep .tile-label{position:absolute;left:10px;bottom:8px;background:rgba(0,0,0,.55);padding:2px 10px;border-radius:999px;font-size:12px}
+.audio{display:none}
+.controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:14px 20px;background:rgba(255,255,255,.06)}
+.controls button.off{background:#B91C1C}.controls button.on{background:#7C3AED}.controls .leave{background:#374151}.controls .end{background:#DC2626}
+
+// ── Analyse des expressions (même palette que la salle) ──
+
+// Badge « Analyse des expressions active » dans la barre du haut
+.badge.analysis{background:#7C3AED}
+
+// Bouton hamburger dans la barre du haut
+.menu-btn{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;font-size:13px;background:transparent;border:1.5px solid rgba(255,255,255,.25);position:relative}
+.menu-btn.open{background:#7C3AED;border-color:#7C3AED}
+.menu-btn .burger{font-size:16px;line-height:1}
+.menu-btn .dot{width:10px;height:10px;border-radius:50%;background:#F59E0B;box-shadow:0 0 0 3px rgba(245,158,11,.3);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(245,158,11,0)}}
+
+// Fenêtre de consentement (reprend .panel)
+.panel.consent{max-width:560px}
+.consent ul{text-align:left;margin:0;padding-left:20px;line-height:1.6;font-size:14px;color:#EDE9FE}
+.consent p{color:#A09BB8;font-size:14px;margin:0}
+.consent-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+
+// Panneau latéral du formateur (fermé par défaut, ouvert avec le bouton hamburger)
+.emotion-panel{
+  display:none;flex-direction:column;gap:10px;flex:none;width:380px;
+  position:sticky;top:16px;align-self:flex-start;
+  max-height:calc(100dvh - 150px);overflow-y:auto;
+  margin:16px 0;padding:16px 20px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:16px;
+}
+.emotion-panel.open{display:flex;animation:slide-in .25s ease}
+@keyframes slide-in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+.emotion-panel h2{font-size:16px;margin:0}
+.emotion-panel h3{font-size:14px;margin:6px 0 0}
+.emotion-panel button.end{background:#DC2626}
+.emotion-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.emotion-actions{display:flex;flex-wrap:wrap;gap:10px}
+.close-btn{padding:4px 10px;font-size:14px;background:transparent;border:1.5px solid rgba(255,255,255,.25)}
+
+// Fond cliquable : visible seulement sur petits écrans, quand le panneau recouvre la salle
+.backdrop{display:none}
+
+// Jauges du groupe
+.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.gauge{display:flex;flex-direction:column;gap:6px;background:#1A1533;border-radius:12px;padding:12px 14px}
+.gauge span{color:#A09BB8;font-size:12px}
+.gauge strong{font-family:'Poppins',sans-serif;font-size:22px;font-weight:800}
+.meter{height:8px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.meter .fill{height:100%;max-width:100%;border-radius:999px;transition:width .4s ease}
+.meter .positive{background:linear-gradient(135deg,#7C3AED,#A78BFA)}
+.meter .tension{background:#DC2626}
+
+// Tableau par participant
+table.stats{width:100%;border-collapse:collapse;font-size:13px;background:#1A1533;border-radius:12px;overflow:hidden}
+table.stats th{text-align:left;color:#A09BB8;font-weight:600;font-size:12px;padding:8px 14px;border-bottom:1px solid rgba(255,255,255,.1)}
+table.stats td{padding:8px 14px;border-bottom:1px solid rgba(255,255,255,.06)}
+table.stats tr:last-child td{border-bottom:0}
+
+// Rapports (panneau et écran « Session terminée »)
+.emotion-panel .report{align-self:flex-start;padding:8px 16px;font-size:13px}
+.report-list{width:100%;display:flex;flex-direction:column;gap:8px;align-items:center;padding:16px 0;border-top:1px solid rgba(255,255,255,.1)}
+.report-list h2{font-size:16px;margin:0}
+button.small{padding:6px 14px;font-size:12px}
+
+// Textes d'information
+.note,.hint{color:#A09BB8;font-size:12px;margin:0}
+.ok{background:rgba(124,58,237,.18);color:#C4B5FD;border-radius:12px;padding:10px 14px;font-size:13px;margin:0}
+
+// ── Suggestions en direct ──
+.suggestion{display:flex;flex-direction:column;gap:8px;background:rgba(124,58,237,.16);border:1.5px solid #7C3AED;border-radius:14px;padding:14px 16px}
+.suggestion p{margin:0;font-size:14px}
+.suggestion h3{margin:0}
+.sug-head{display:flex;align-items:center;gap:10px}
+.sug-tag{background:#D97706;color:#fff;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700}
+.sug-action{color:#C4B5FD}
+.sug-actions{display:flex;flex-wrap:wrap;gap:10px}
+.sug-history{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.sug-history li{display:flex;align-items:center;gap:10px;font-size:13px;background:#1A1533;border-radius:10px;padding:6px 12px}
+.sug-time{color:#A09BB8;font-variant-numeric:tabular-nums}
+.sug-name{flex:1}
+.sug-decision{font-size:12px;color:#A09BB8}
+.sug-decision[data-decision='accepted']{color:#C4B5FD;font-weight:700}
+
+// ── Petits écrans : le panneau devient un tiroir qui recouvre la salle ──
+@media (max-width:900px){
+  .content{padding:0 12px}
+  .emotion-panel{
+    display:flex;position:fixed;top:0;right:0;bottom:0;z-index:20;
+    width:min(92vw,400px);max-height:none;margin:0;border-radius:16px 0 0 16px;
+    background:#15102B;
+    transform:translateX(100%);visibility:hidden;
+    transition:transform .25s ease,visibility 0s .25s;animation:none;
+  }
+  .emotion-panel.open{transform:none;visibility:visible;transition:transform .25s ease;animation:none}
+  .backdrop{display:block;position:fixed;inset:0;z-index:19;padding:0;border-radius:0;background:rgba(0,0,0,.5)}
+}

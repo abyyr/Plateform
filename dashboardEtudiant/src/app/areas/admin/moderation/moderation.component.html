@@ -1,2 +1,96 @@
-<header class="page-header admin-header"><div><h1>💬 Modération Avis</h1><p>8 avis en attente · 312 avis total · Note moy. 4.7</p></div><label class="search-bar"><input placeholder="Rechercher…"/></label><button class="icon-btn" type="button">🔔</button></header>
-<main class="page-content"><div class="grid-4">@for(s of [{i:'💬',v:'312',l:'Avis total'},{i:'⏳',v:'8',l:'En attente'},{i:'✅',v:'298',l:'Approuvés'},{i:'⭐',v:'4.7',l:'Note moyenne'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{s.v}}</strong><small>{{s.l}}</small></article>}</div><section class="card card-p"><div class="tab-bar"><button type="button" class="tab-item" [class.active]="filter()==='all'" (click)="filter.set('all')">Tous</button><button type="button" class="tab-item" [class.active]="filter()==='attente'" (click)="filter.set('attente')">En attente</button><button type="button" class="tab-item" [class.active]="filter()==='approuve'" (click)="filter.set('approuve')">Approuvés</button><button type="button" class="tab-item" [class.active]="filter()==='signale'" (click)="filter.set('signale')">Signalés</button></div></section><div class="reviews">@for(r of reviews;track r.name){@if(visible(r)){<article class="card card-p"><div class="review-head"><strong>{{r.name}}</strong><span>{{r.rating}}</span><span class="pill" [class.pill-orange]="r.status==='attente'" [class.pill-red]="r.status==='signale'" [class.pill-green]="r.status==='approuve'">{{r.status==='attente'?'En attente':r.status==='signale'?'Signalé':'Approuvé'}}</span></div><p [class.signaled]="r.status==='signale'">"{{r.text}}"</p><div class="actions"><button type="button" class="btn btn-admin-primary">Approuver</button><button type="button" class="btn btn-admin-danger">Rejeter</button></div></article>}}</div></main>
+<header class="page-header admin-header">
+  <div>
+    <h1>💬 Modération des avis</h1>
+    <p>{{ total() }} avis {{ filter() === 'pending' ? 'en attente' : filter() === 'approved' ? 'approuvés' : filter() === 'rejected' ? 'rejetés' : 'signalés' }}</p>
+  </div>
+  <label class="search-bar">
+    <span aria-hidden="true">⌕</span>
+    <input [value]="search()" (input)="onSearch($any($event.target).value)" placeholder="Rechercher dans les commentaires…" />
+  </label>
+</header>
+
+<main class="page-content">
+  @if (notice(); as n) {
+    <div class="notice" [class.ok]="n.kind === 'ok'" [class.err]="n.kind === 'err'" [attr.role]="n.kind === 'err' ? 'alert' : 'status'">{{ n.text }}</div>
+  }
+
+  <section class="card card-p">
+    <div class="tab-bar">
+      @for (status of statuses; track status.id) {
+        <button type="button" class="tab-item" [class.active]="filter() === status.id" (click)="setFilter(status.id)">{{ status.label }}</button>
+      }
+    </div>
+  </section>
+
+  @if (loading()) {
+    <p class="state" aria-busy="true">Chargement des avis…</p>
+  } @else if (error()) {
+    <div class="state">
+      <p role="alert">{{ error() }}</p>
+      <button type="button" class="btn btn-admin-primary" (click)="reload()">Réessayer</button>
+    </div>
+  } @else if (reviews().length === 0) {
+    <p class="state">Aucun avis dans cette catégorie.</p>
+  } @else {
+    <section class="reviews" aria-label="Avis à modérer">
+      @for (review of reviews(); track review.id) {
+        <article class="card card-p">
+          <div class="review-head">
+            <strong>{{ review.student?.name ?? 'Étudiant' }}</strong>
+            <span class="rating" [attr.aria-label]="review.rating + ' sur 5'">{{ ratingLabel(review.rating) }}</span>
+            <span class="pill" [class.pill-orange]="review.status === 'pending'" [class.pill-red]="review.status === 'reported' || review.status === 'rejected'" [class.pill-green]="review.status === 'approved'">{{ statusLabel(review.status) }}</span>
+          </div>
+          <div class="review-meta">
+            <span>{{ review.course?.title ?? 'Cours' }}</span>
+            <time [attr.datetime]="review.createdAt">{{ review.createdAt | date: 'short' }}</time>
+          </div>
+          <p [class.signaled]="review.status === 'reported'">{{ review.comment }}</p>
+          @if (review.status === 'reported' && review.reportReason) {
+            <p class="report-reason"><strong>Motif du signalement :</strong> {{ review.reportReason }}</p>
+          }
+          @if (review.status === 'rejected' && review.reportReason) {
+            <p class="report-reason"><strong>Motif du rejet :</strong> {{ review.reportReason }}</p>
+          }
+          @if (review.reply) { <p class="reply"><strong>Réponse du formateur :</strong> {{ review.reply }}</p> }
+
+          <div class="actions">
+            @if (review.status === 'pending') {
+              <button type="button" class="btn btn-admin-primary" [disabled]="busyId() !== null" (click)="approve(review)">Approuver</button>
+            }
+            @if (review.status !== 'rejected') {
+              <button type="button" class="btn btn-admin-danger" [disabled]="busyId() !== null" (click)="openReject(review)">Rejeter</button>
+            }
+            @if (review.status === 'reported') {
+              <button type="button" class="btn btn-admin-primary" [disabled]="busyId() !== null" (click)="ignoreReport(review)">Ignorer le signalement</button>
+            }
+            @if (confirmDeleteId() === review.id) {
+              <span class="confirm-label">Supprimer définitivement cet avis ?</span>
+              <button type="button" class="btn btn-admin-danger" [disabled]="busyId() !== null" (click)="delete(review)">Confirmer la suppression</button>
+              <button type="button" class="btn btn-ghost" [disabled]="busyId() !== null" (click)="confirmDeleteId.set(null)">Annuler</button>
+            } @else {
+              <button type="button" class="btn btn-ghost danger" [disabled]="busyId() !== null" (click)="askDelete(review)">Supprimer</button>
+            }
+          </div>
+
+          @if (rejectId() === review.id) {
+            <div class="reject-form">
+              <label>Motif obligatoire
+                <textarea rows="3" [value]="rejectReason()" (input)="rejectReason.set($any($event.target).value)" [disabled]="busyId() === review.id"></textarea>
+              </label>
+              @if (rejectError()) { <small class="field-error" role="alert">{{ rejectError() }}</small> }
+              <div class="actions">
+                <button type="button" class="btn btn-admin-danger" [disabled]="busyId() !== null" (click)="reject(review)">{{ busyId() === review.id ? 'Rejet…' : 'Confirmer le rejet' }}</button>
+                <button type="button" class="btn btn-ghost" [disabled]="busyId() !== null" (click)="rejectId.set(null)">Annuler</button>
+              </div>
+            </div>
+          }
+        </article>
+      }
+    </section>
+    <nav class="pager" aria-label="Pagination">
+      <button type="button" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">←</button>
+      <span>Page {{ page() }} / {{ totalPages() || 1 }} · {{ total() }} avis</span>
+      <button type="button" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)">→</button>
+    </nav>
+  }
+</main>

@@ -1,0 +1,193 @@
+<header class="page-header">
+  <div>
+    <h1>📈 Déroulement des séances</h1>
+    <p>Analyses émotionnelles et recommandations de vos séances en direct</p>
+  </div>
+</header>
+
+<main class="page-content">
+  <section class="filters card" aria-label="Filtres des rapports">
+    <label>
+      Cours
+      <select [value]="courseId()" (change)="setCourse($event)">
+        <option value="">Tous mes cours</option>
+        @for (course of data()?.courseOptions ?? []; track course.id) {
+          <option [value]="course.id">{{course.title}}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Du
+      <input type="date" [value]="dateFrom()" [max]="dateTo() || null" (change)="setDateFrom($event)">
+    </label>
+    <label>
+      Au
+      <input type="date" [value]="dateTo()" [min]="dateFrom() || null" (change)="setDateTo($event)">
+    </label>
+    <button type="button" class="btn secondary" (click)="reload()">Actualiser</button>
+  </section>
+
+  @if (loading()) {
+    <section class="card state" aria-busy="true">Chargement des rapports de séances…</section>
+  } @else if (error()) {
+    <section class="card state error" role="alert">
+      <span>{{error()}}</span>
+      <button type="button" class="btn" (click)="reload()">Réessayer</button>
+    </section>
+  } @else if (data(); as result) {
+    @if (result.summary.reportCount === 0) {
+      <section class="card state empty">
+        Aucun rapport d’analyse ne correspond à ces filtres. Les rapports apparaissent après la fin d’une analyse.
+      </section>
+    } @else {
+      <section class="metrics-grid" aria-label="Synthèse des rapports">
+        <article class="metric-card"><span>🎥</span><strong>{{result.summary.sessionCount}}</strong><small>Séances analysées</small></article>
+        <article class="metric-card"><span>📄</span><strong>{{result.summary.reportCount}}</strong><small>Rapports disponibles</small></article>
+        <article class="metric-card"><span>🙂</span><strong>{{metric(result.summary.metrics.positivityAverage)}}<small>/100</small></strong><small>Positivité moyenne</small></article>
+        <article class="metric-card"><span>🌡️</span><strong>{{metric(result.summary.metrics.tensionAverage)}}<small>/100</small></strong><small>Tension moyenne</small></article>
+        <article class="metric-card"><span>🗣️</span><strong>{{metric(result.summary.metrics.expressivityAverage)}}<small>/100</small></strong><small>Expressivité moyenne</small></article>
+        <article class="metric-card"><span>⏱️</span><strong>{{duration(result.summary.metrics.durationSecondsAverage)}}</strong><small>Durée moyenne</small></article>
+        <article class="metric-card"><span>💡</span><strong>{{result.summary.recommendations.total}}</strong><small>Recommandations émises</small></article>
+        <article class="metric-card"><span>✅</span>
+          <strong>
+            @if (result.summary.recommendations.acceptanceRatePercent === null) { — }
+            @else { {{result.summary.recommendations.acceptanceRatePercent | number:'1.0-1'}}% }
+          </strong>
+          <small>Taux d’acceptation des décisions</small>
+        </article>
+      </section>
+
+      <section class="card caveat" role="note">
+        Les indicateurs faciaux sont des estimations agrégées et anonymisées, pas une mesure certaine de l’état émotionnel ou de l’apprentissage.
+      </section>
+
+      <section class="section-block">
+        <div class="section-heading">
+          <div><h2>Résultats par cours</h2><p>Comparaison des rapports disponibles pour la période choisie.</p></div>
+        </div>
+        @if (result.courses.length === 0) {
+          <div class="card state">Aucune séance analysée pour ces filtres.</div>
+        } @else {
+          <div class="course-grid">
+            @for (course of result.courses; track course.courseId) {
+              <article class="card course-card">
+                <h3>{{course.title}}</h3>
+                <p>{{course.sessionCount}} séance(s) · {{course.reportCount}} rapport(s)</p>
+                <p>{{course.recommendations.total}} recommandation(s) · {{course.recommendations.accepted}} acceptée(s) · {{course.recommendations.later}} à revoir · {{course.recommendations.ignored}} ignorée(s)</p>
+                <div class="course-metric">
+                  <span>Positivité <b>{{metric(course.metrics.positivityAverage)}}/100</b></span>
+                  <i><span class="positive" [style.width.%]="progressWidth(course.metrics.positivityAverage)"></span></i>
+                </div>
+                <div class="course-metric">
+                  <span>Tension <b>{{metric(course.metrics.tensionAverage)}}/100</b></span>
+                  <i><span class="tension" [style.width.%]="progressWidth(course.metrics.tensionAverage)"></span></i>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="card recommendations">
+        <div class="section-heading">
+          <div><h2>Système de recommandations</h2><p>Signaux issus de l’agent et décisions prises pendant les séances.</p></div>
+        </div>
+        <div class="recommendation-summary">
+          <span>{{result.summary.recommendations.accepted}} acceptée(s)</span>
+          <span>{{result.summary.recommendations.later}} à revoir</span>
+          <span>{{result.summary.recommendations.ignored}} ignorée(s)</span>
+          <span>{{result.summary.recommendations.expired}} sans réponse</span>
+          <span>{{result.summary.recommendations.unanswered}} en attente</span>
+        </div>
+        @if (result.summary.recommendations.bySignal.length === 0) {
+          @if (result.summary.reportsWithoutRecommendationHistory > 0) {
+            <p class="state">Les anciens rapports ne contiennent pas l’historique des recommandations. Les nouvelles analyses le conserveront.</p>
+          } @else {
+            <p class="state">Aucune recommandation n’a été émise pour ces séances.</p>
+          }
+        } @else {
+          @if (result.summary.reportsWithoutRecommendationHistory > 0) {
+            <p class="state">{{result.summary.reportsWithoutRecommendationHistory}} ancien(s) rapport(s) ne conservent pas l’historique des recommandations.</p>
+          }
+          <div class="signal-list">
+            @for (item of result.summary.recommendations.bySignal; track item.signal) {
+              <div><span>{{signalLabel(item.signal)}}</span><b>{{item.count}}</b></div>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="section-block">
+        <div class="section-heading">
+          <div><h2>Rapports de séances</h2><p>{{result.total}} résultat(s) · durée moyenne {{duration(result.summary.metrics.durationSecondsAverage)}}</p></div>
+        </div>
+        @if (downloadError()) { <p class="inline-error" role="alert">{{downloadError()}}</p> }
+        <div class="report-list">
+          @for (report of result.items; track report.reportId) {
+            <article class="card report-card">
+              <div class="report-header">
+                <div>
+                  <h3>{{report.sessionTitle}}</h3>
+                  <p>{{report.courseTitle}} · {{report.sessionStartsAt | date:'medium'}}</p>
+                </div>
+                <button type="button" class="btn secondary" (click)="download(report.reportId)">Télécharger le PDF</button>
+              </div>
+              <div class="report-metrics">
+                <span>Positivité <b>{{metric(report.metrics.positivityAverage)}}/100</b></span>
+                <span>Tension <b>{{metric(report.metrics.tensionAverage)}}/100</b></span>
+                <span>Expressivité <b>{{metric(report.metrics.expressivityAverage)}}/100</b></span>
+                <span>{{duration(report.metrics.durationSecondsAverage)}}</span>
+                <span>{{report.metrics.participantsAverage ?? '—'}} participant(s)</span>
+              </div>
+              @if (report.highlights.length > 0) {
+                <ul class="highlights">
+                  @for (highlight of report.highlights; track $index) { <li>{{highlight}}</li> }
+                </ul>
+              }
+              @if (report.keyMoments.length > 0 || report.recommendations.length > 0) {
+                <details>
+                  <summary>Détails des moments clés et recommandations</summary>
+                  @if (report.keyMoments.length > 0) {
+                    <h4>Moments clés</h4>
+                    <ul class="detail-list">
+                      @for (moment of report.keyMoments; track $index) {
+                        <li><b>{{moment.timeSeconds | number:'1.0-0'}} s · {{moment.moment}}</b> — {{moment.level}}, {{moment.value | number:'1.0-1'}}. {{moment.participants}}</li>
+                      }
+                    </ul>
+                  }
+                  @if (report.recommendations.length > 0) {
+                    <h4>Recommandations</h4>
+                    <ul class="detail-list">
+                      @for (recommendation of report.recommendations; track recommendation.id) {
+                        <li>
+                          <b>{{signalLabel(recommendation.signal)}} · {{decisionLabel(recommendation.decision)}}</b>
+                          <span>{{recommendation.title}} — {{recommendation.action}}</span>
+                          <small>{{recommendation.explanation}} ({{recommendation.sentAtSeconds | number:'1.0-0'}} s)</small>
+                          @if (recommendation.suggestsQuiz || recommendation.reminderCount > 0) {
+                            <small>
+                              @if (recommendation.suggestsQuiz) { Quiz conseillé. }
+                              @if (recommendation.reminderCount > 0) { Relances : {{recommendation.reminderCount}}. }
+                            </small>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+                </details>
+              }
+            </article>
+          } @empty {
+            <div class="card state">Aucun rapport sur cette page.</div>
+          }
+        </div>
+        @if (result.totalPages > 1) {
+          <nav class="pagination" aria-label="Pagination des rapports">
+            <button type="button" class="btn secondary" [disabled]="page() <= 1" (click)="previousPage()">Précédent</button>
+            <span>Page {{result.page}} / {{result.totalPages}}</span>
+            <button type="button" class="btn secondary" [disabled]="page() >= result.totalPages" (click)="nextPage()">Suivant</button>
+          </nav>
+        }
+      </section>
+    }
+  }
+</main>

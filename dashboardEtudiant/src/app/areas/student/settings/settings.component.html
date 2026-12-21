@@ -1,11 +1,69 @@
 <header class="hdr"><h1>Paramètres</h1><button type="button" class="save" (click)="save()">💾 Enregistrer</button></header>
 <main class="settings-layout"><aside class="settings-nav"><b>Général</b><button type="button" [class.active]="section()==='notifications'" (click)="selectSection('notifications')">Notifications</button><button type="button" [class.active]="section()==='apparence'" (click)="selectSection('apparence')">Apparence</button><b>Compte</b><button type="button" [class.active]="section()==='securite'" (click)="selectSection('securite')">Sécurité</button><button type="button" [class.active]="section()==='abonnement'" (click)="selectSection('abonnement')">Abonnement</button></aside>
 <section class="content">
-  @if(section()==='notifications'||section()==='apparence'||section()==='securite'||section()==='abonnement'){
-    @if(section()==='notifications'){<article class="card"><header><span>🔔</span><div><h2>Notifications</h2><p>Choisissez les notifications que vous souhaitez recevoir</p></div></header><div class="rows"><label><span><strong>Notifications par email</strong><small>Récapitulatif des activités</small></span><input type="checkbox" checked/></label><label><span><strong>Rappel de cours</strong><small>24h avant une session</small></span><input type="checkbox" checked/></label><label><span><strong>Forum et messages</strong><small>Nouvelle réponse ou mention</small></span><input type="checkbox" checked/></label></div></article>}
-    @if(section()==='apparence'){<article class="card"><header><span>🎨</span><div><h2>Apparence</h2><p>Personnalisez l’affichage</p></div></header><div class="rows"><label><span><strong>Thème</strong><small>Mode d’affichage</small></span><select><option>Clair</option><option>Sombre</option></select></label><label><span><strong>Couleur principale</strong></span><div class="colors"><i class="v"></i><i class="r"></i><i class="b"></i><i class="g"></i></div></label></div></article>}
-    @if(section()==='securite'){<article class="card"><header><span>🔒</span><div><h2>Sécurité</h2><p>Mot de passe et authentification</p></div></header><div class="password"><label>Mot de passe actuel<input type="password"/></label><label>Nouveau mot de passe<input type="password"/></label></div></article>}
-    @if(section()==='abonnement'){<article class="card"><header><span>💳</span><div><h2>Abonnement</h2><p>Votre formule actuelle</p></div></header><div class="plan"><b>PRO</b><div><strong>Plan Premium</strong><small>Renouvellement le 15 avril 2026</small></div><button type="button">Gérer</button></div></article>}
+  @if (section()==='notifications') {
+    <!-- TODO(api) : GET/PATCH /settings/preferences/me n'existe pas ; préférences conservées localement (PreferencesService). -->
+    <article class="card"><header><span>🔔</span><div><h2>Notifications</h2><p>Choisissez les notifications que vous souhaitez recevoir</p></div></header><div class="rows">
+      <label><span><strong>Notifications par email</strong><small>Récapitulatif des activités</small></span><input type="checkbox" [checked]="prefs().notifications.email" (change)="setNotification('email', $any($event.target).checked)"/></label>
+      <label><span><strong>Rappel de cours</strong><small>24h avant une session</small></span><input type="checkbox" [checked]="prefs().notifications.courseReminders" (change)="setNotification('courseReminders', $any($event.target).checked)"/></label>
+      <label><span><strong>Forum et messages</strong><small>Nouvelle réponse ou mention</small></span><input type="checkbox" [checked]="prefs().notifications.forum" (change)="setNotification('forum', $any($event.target).checked)"/></label>
+    </div></article>
   }
-  @if(saved()){<div class="toast show">✅ Paramètres enregistrés avec succès</div>}
+  @if (section()==='apparence') {
+    <article class="card"><header><span>🎨</span><div><h2>Apparence</h2><p>Personnalisez l’affichage</p></div></header><div class="rows">
+      <label><span><strong>Thème</strong><small>Mode d’affichage</small></span><select [value]="prefs().theme" (change)="setTheme($any($event.target).value)"><option value="light">Clair</option><option value="dark">Sombre</option></select></label>
+      <label><span><strong>Couleur principale</strong></span><div class="colors">@for (a of accents; track a.id) {<button type="button" class="swatch" [attr.aria-label]="a.label" [attr.aria-pressed]="prefs().accent===a.id" (click)="setAccent(a.id)"><i [class]="a.cls" [class.sel]="prefs().accent===a.id"></i></button>}</div></label>
+      <label><span><strong>Langue</strong><small>Langue de l’interface</small></span><select [value]="prefs().language" (change)="setLanguage($any($event.target).value)"><option value="fr">Français</option><option value="en">English</option></select></label>
+    </div></article>
+  }
+  @if (section()==='securite') {
+    <article class="card"><header><span>🔒</span><div><h2>Sécurité</h2><p>Mot de passe et authentification</p></div></header>
+      <form class="password" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+        @if (pwError()) { <div class="notice err wide" role="alert">{{ pwError() }}</div> }
+        <label>Mot de passe actuel<input type="password" formControlName="oldPassword" autocomplete="current-password"/>@for (m of pwErrors('oldPassword'); track m) {<small class="err-text">{{ m }}</small>}</label>
+        <label>Nouveau mot de passe<input type="password" formControlName="newPassword" autocomplete="new-password"/>@for (m of pwErrors('newPassword'); track m) {<small class="err-text">{{ m }}</small>}</label>
+        <label>Confirmer le nouveau mot de passe<input type="password" formControlName="confirm" autocomplete="new-password"/>@if (pwMismatch()) {<small class="err-text">Les mots de passe ne correspondent pas.</small>}</label>
+        <p class="wide hint">10 caractères minimum, avec majuscule, minuscule, chiffre et caractère spécial. Après le changement, toutes vos sessions sont fermées et vous devrez vous reconnecter.</p>
+        <button type="submit" class="primary wide" [disabled]="pwSubmitting()">{{ pwSubmitting() ? 'Modification…' : 'Changer le mot de passe' }}</button>
+      </form>
+    </article>
+  }
+  @if (section()==='abonnement') {
+    <article class="card"><header><span>💳</span><div><h2>Abonnement</h2><p>Votre formule actuelle</p></div></header>
+      @if (subLoading()) {
+        <p class="pad" aria-busy="true">Chargement de l’abonnement…</p>
+      } @else if (subError()) {
+        <div class="pad"><p role="alert">{{ subError() }}</p><button type="button" class="primary" (click)="loadSubscription()">Réessayer</button></div>
+      } @else {
+        @if (subActionError()) { <div class="notice err pad-x" role="alert">{{ subActionError() }}</div> }
+        @if (subscription(); as sub) {
+          <div class="plan"><b>{{ planLabel(sub.plan).toUpperCase() }}</b><div><strong>Abonnement {{ planLabel(sub.plan).toLowerCase() }}</strong>
+            @switch (sub.status) {
+              @case ('active') { <small>Actif jusqu’au {{ formatDate(sub.expiresAt) }}</small> }
+              @case ('cancelled') { <small>Annulé{{ sub.cancelledAt ? ' le ' + formatDate(sub.cancelledAt) : '' }}</small> }
+              @default { <small>Expiré le {{ formatDate(sub.expiresAt) }}</small> }
+            }
+          </div>
+          @if (sub.status === 'active') {
+            @if (confirmingCancel()) {
+              <button type="button" [disabled]="subBusy()" (click)="cancelSubscription()">Confirmer l’annulation</button>
+              <button type="button" [disabled]="subBusy()" (click)="confirmingCancel.set(false)">Garder</button>
+            } @else {
+              <button type="button" (click)="confirmingCancel.set(true)">Annuler l’abonnement</button>
+            }
+          }
+          </div>
+        }
+        @if (!subscription() || subscription()!.status !== 'active') {
+          <div class="pad">
+            <p>{{ subscription() ? 'Souscrire à nouveau :' : 'Vous n’avez pas encore d’abonnement.' }}</p>
+            <!-- TODO(api) : l'API ne fournit pas les tarifs ni le paiement ; la souscription est créée sans paiement. -->
+            <button type="button" class="primary" [disabled]="subBusy()" (click)="subscribe('monthly')">Mensuel</button>
+            <button type="button" class="primary" [disabled]="subBusy()" (click)="subscribe('yearly')">Annuel</button>
+          </div>
+        }
+      }
+    </article>
+  }
+  @if (saved()) { <div class="toast show" role="status">✅ Préférences enregistrées</div> }
 </section></main>

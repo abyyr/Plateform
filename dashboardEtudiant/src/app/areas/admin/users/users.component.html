@@ -1,5 +1,365 @@
-<header class="page-header admin-header"><div><h1>👥 Utilisateurs</h1><p>3 208 utilisateurs · 2 841 étudiants · 34 formateurs</p></div><label class="search-bar"><input [value]="search()" (input)="search.set($any($event.target).value)" placeholder="Rechercher par nom, email…"/></label><button class="icon-btn" type="button">🔔</button></header>
-<main class="page-content"><div class="grid-4">@for(s of [{i:'👥',v:'3 208',l:'Total utilisateurs'},{i:'🎓',v:'2 841',l:'Étudiants'},{i:'🧑‍🏫',v:'34',l:'Formateurs'},{i:'🛡️',v:'8',l:'Administrateurs'}];track s.l){<article class="stat-card"><span class="s-ico">{{s.i}}</span><strong class="s-val">{{s.v}}</strong><small class="s-lbl">{{s.l}}</small></article>}</div>
-<section class="card card-p"><div class="toolbar"><div class="tab-bar"><button type="button" class="tab-item" [class.active]="role()==='all'" (click)="role.set('all')">Tous</button><button type="button" class="tab-item" [class.active]="role()==='etudiant'" (click)="role.set('etudiant')">Étudiants</button><button type="button" class="tab-item" [class.active]="role()==='formateur'" (click)="role.set('formateur')">Formateurs</button><button type="button" class="tab-item" [class.active]="role()==='admin'" (click)="role.set('admin')">Admins</button></div><button type="button" class="btn btn-admin-primary" (click)="modal.set(true)">＋ Nouvel utilisateur</button></div></section>
-<section class="card"><div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>Utilisateur</th><th>Rôle</th><th>Cours</th><th>Dernière activité</th><th>Statut</th><th>Actions</th></tr></thead><tbody>@for(u of users;track u.email){@if(visible(u)){<tr><td><div class="user-cell"><span class="av-sm">{{u.initials}}</span><div><strong>{{u.name}}</strong><small>{{u.email}}</small></div></div></td><td><span class="pill" [class.pill-violet]="u.role==='etudiant'" [class.pill-teal]="u.role==='formateur'">{{u.roleLabel}}</span></td><td>{{u.courses}} cours</td><td>Aujourd'hui</td><td><span class="pill" [class.pill-green]="u.status==='Actif'" [class.pill-red]="u.status==='Inactif'">{{u.status}}</span></td><td><button class="btn btn-admin-ghost" type="button">👁</button> <button class="btn btn-admin-ghost" type="button">✏️</button></td></tr>}}</tbody></table></div></section></main>
-@if(modal()){<div class="modal-bg" (click)="modal.set(false)"><div class="modal-inner" (click)="$event.stopPropagation()"><h3>➕ Créer un utilisateur</h3><div class="form-grid"><label>Prénom<input class="form-input"/></label><label>Nom<input class="form-input"/></label><label>Email<input class="form-input" type="email"/></label><label>Rôle<select class="form-select"><option>Étudiant</option><option>Formateur</option><option>Admin</option></select></label></div><div class="actions"><button type="button" class="btn btn-admin-ghost" (click)="modal.set(false)">Annuler</button><button type="button" class="btn btn-admin-primary" (click)="modal.set(false)">Créer</button></div></div></div>}
+<header class="page-header admin-header">
+  <div>
+    <h1>👥 Utilisateurs</h1>
+    @if (analyticsLoading()) {
+      <p>Chargement des statistiques…</p>
+    } @else if (analytics(); as stats) {
+      <p>
+        {{ stats.totals.all }} utilisateurs · {{ stats.totals.students }} étudiants ·
+        {{ stats.totals.trainers }} formateurs · {{ stats.totals.admins }} administrateurs
+      </p>
+    } @else {
+      <p>Gestion des comptes et des accès</p>
+    }
+  </div>
+  <label class="search-bar">
+    <span class="sr-only">Rechercher un utilisateur</span>
+    <input
+      type="search"
+      [value]="searchText()"
+      (input)="onSearchChange($event)"
+      placeholder="Rechercher par nom, email…"
+      autocomplete="off"
+    />
+  </label>
+  <button class="icon-btn" type="button" aria-label="Notifications">🔔</button>
+</header>
+
+<main class="page-content">
+  @if (notice(); as message) {
+    <div class="users-notice" [class.error]="message.kind === 'err'" role="status" aria-live="polite">
+      <span>{{ message.text }}</span>
+      <button type="button" aria-label="Fermer le message" (click)="notice.set(null)">×</button>
+    </div>
+  }
+
+  @if (analyticsLoading()) {
+    <div class="users-loading" role="status">Chargement des compteurs…</div>
+  } @else if (analyticsError()) {
+    <div class="users-error" role="alert">
+      <span>{{ analyticsError() }}</span>
+      <button class="btn btn-admin-ghost" type="button" (click)="loadAnalytics()">Réessayer</button>
+    </div>
+  } @else if (analytics(); as stats) {
+    <section class="grid-4" aria-label="Totaux des utilisateurs">
+      <article class="stat-card">
+        <span class="s-ico">👥</span>
+        <strong class="s-val">{{ stats.totals.all }}</strong>
+        <small class="s-lbl">Total utilisateurs</small>
+      </article>
+      <article class="stat-card">
+        <span class="s-ico">🎓</span>
+        <strong class="s-val">{{ stats.totals.students }}</strong>
+        <small class="s-lbl">Étudiants</small>
+      </article>
+      <article class="stat-card">
+        <span class="s-ico">🧑‍🏫</span>
+        <strong class="s-val">{{ stats.totals.trainers }}</strong>
+        <small class="s-lbl">Formateurs</small>
+      </article>
+      <article class="stat-card">
+        <span class="s-ico">🛡️</span>
+        <strong class="s-val">{{ stats.totals.admins }}</strong>
+        <small class="s-lbl">Administrateurs</small>
+      </article>
+    </section>
+  }
+
+  <section class="card card-p users-toolbar">
+    <div class="toolbar-main">
+      <div class="tab-bar" aria-label="Filtrer par rôle">
+        <button type="button" class="tab-item" [class.active]="roleFilter() === 'all'" (click)="onRoleFilterChangeFromButton('all')">Tous</button>
+        <button type="button" class="tab-item" [class.active]="roleFilter() === 'student'" (click)="onRoleFilterChangeFromButton('student')">Étudiants</button>
+        <button type="button" class="tab-item" [class.active]="roleFilter() === 'trainer'" (click)="onRoleFilterChangeFromButton('trainer')">Formateurs</button>
+        <button type="button" class="tab-item" [class.active]="roleFilter() === 'admin'" (click)="onRoleFilterChangeFromButton('admin')">Admins</button>
+      </div>
+      <div class="toolbar-filters">
+        <label>
+          <span class="sr-only">Filtrer par statut</span>
+          <select class="form-select" [value]="statusFilter()" (change)="onStatusFilterChange($event)">
+            <option value="all">Tous les statuts</option>
+            <option value="active">Actif</option>
+            <option value="inactive">Inactif</option>
+            <option value="suspended">Suspendu</option>
+            <option value="pending">En attente</option>
+          </select>
+        </label>
+        <button class="btn btn-admin-ghost" type="button" [disabled]="exporting()" (click)="exportUsers('csv')">
+          {{ exporting() ? 'Préparation…' : 'Exporter CSV' }}
+        </button>
+        <button class="btn btn-admin-ghost" type="button" [disabled]="exporting()" (click)="exportUsers('xlsx')">
+          {{ exporting() ? 'Préparation…' : 'Exporter XLSX' }}
+        </button>
+        <button class="btn btn-admin-primary" type="button" (click)="openCreateModal()">＋ Nouvel utilisateur</button>
+      </div>
+    </div>
+
+    @if (selectedIds().size > 0) {
+      <div class="bulk-toolbar" role="group" aria-label="Actions groupées">
+        <span>{{ selectedIds().size }} utilisateur(s) sélectionné(s) sur cette page</span>
+        <button class="btn btn-admin-ghost" type="button" [disabled]="actionBusy()" (click)="activateSelected()">Activer</button>
+        <button class="btn btn-admin-ghost" type="button" [disabled]="actionBusy()" (click)="deactivateSelected()">Désactiver</button>
+        <button class="btn btn-admin-ghost" type="button" [disabled]="actionBusy()" (click)="remindSelected()">Relancer</button>
+        <button class="text-button" type="button" (click)="clearPageSelection()">Effacer la sélection</button>
+      </div>
+    }
+  </section>
+
+  @if (listError(); as error) {
+    <section class="card users-state users-error" role="alert">
+      <strong>Impossible de charger les utilisateurs</strong>
+      <p>{{ error }}</p>
+      <button class="btn btn-admin-primary" type="button" (click)="loadUsers()">Réessayer</button>
+    </section>
+  } @else if (loading()) {
+    <section class="card users-state" role="status">
+      <span class="loading-spinner" aria-hidden="true"></span>
+      <span>Chargement des utilisateurs…</span>
+    </section>
+  } @else if (users().length === 0) {
+    <section class="card users-state">
+      <strong>Aucun utilisateur trouvé</strong>
+      <p>Modifiez les filtres ou créez un nouvel utilisateur.</p>
+    </section>
+  } @else {
+    <section class="card users-table-card">
+      <div class="table-wrap">
+        <table class="data-table admin-table">
+          <thead>
+            <tr>
+              <th class="select-column">
+                <input
+                  type="checkbox"
+                  aria-label="Sélectionner cette page"
+                  [checked]="isPageSelected()"
+                  [attr.aria-checked]="isSomePageSelected() ? 'mixed' : isPageSelected()"
+                  (change)="onPageSelectionChange($event)"
+                />
+              </th>
+              <th><button class="sort-button" type="button" (click)="toggleSort('name')">Utilisateur @if (sortField() === 'name') {<span>{{ sortDirection() === 'asc' ? '↑' : '↓' }}</span>}</button></th>
+              <th><button class="sort-button" type="button" (click)="toggleSort('role')">Rôle @if (sortField() === 'role') {<span>{{ sortDirection() === 'asc' ? '↑' : '↓' }}</span>}</button></th>
+              <th><button class="sort-button" type="button" (click)="toggleSort('createdAt')">Créé le @if (sortField() === 'createdAt') {<span>{{ sortDirection() === 'asc' ? '↑' : '↓' }}</span>}</button></th>
+              <th>Dernière activité</th>
+              <th><button class="sort-button" type="button" (click)="toggleSort('status')">Statut @if (sortField() === 'status') {<span>{{ sortDirection() === 'asc' ? '↑' : '↓' }}</span>}</button></th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (user of users(); track user.id) {
+              <tr>
+                <td class="select-column">
+                  <input
+                    type="checkbox"
+                    [attr.aria-label]="'Sélectionner ' + user.name"
+                    [checked]="isSelected(user.id)"
+                    (change)="onRowSelectionChange(user.id, $event)"
+                  />
+                </td>
+                <td>
+                  <div class="user-cell">
+                    <span class="av-sm">{{ initials(user) }}</span>
+                    <div><strong>{{ user.name }}</strong><small>{{ user.email }}</small></div>
+                  </div>
+                </td>
+                <td>
+                  <span class="pill" [class.pill-violet]="user.role === 'student'" [class.pill-teal]="user.role === 'trainer'" [class.pill-blue]="user.role === 'admin'">
+                    {{ roleLabel(user.role) }}
+                  </span>
+                </td>
+                <td>{{ formatDate(user.createdAt) }}</td>
+                <td>{{ formatDate(user.lastActivityAt) }}</td>
+                <td>
+                  <span class="pill" [class.pill-green]="user.status === 'active'" [class.pill-red]="user.status === 'inactive' || user.status === 'suspended'" [class.pill-blue]="user.status === 'pending'">
+                    {{ statusLabel(user.status) }}
+                  </span>
+                </td>
+                <td class="row-actions">
+                  <button class="btn btn-admin-ghost" type="button" [disabled]="isBusy(user.id)" (click)="openDetails(user)">Voir</button>
+                  <button class="btn btn-admin-ghost" type="button" [disabled]="isBusy(user.id)" (click)="openEdit(user)">Modifier</button>
+                  @if (user.status === 'active') {
+                    <button class="btn btn-admin-ghost" type="button" [disabled]="isBusy(user.id) || isSelf(user.id)" [attr.title]="isSelf(user.id) ? 'Vous ne pouvez pas désactiver votre propre compte.' : null" (click)="requestUserAction('deactivate', user.id)">Désactiver</button>
+                  } @else {
+                    <button class="btn btn-admin-ghost" type="button" [disabled]="isBusy(user.id)" (click)="requestUserAction('activate', user.id)">Activer</button>
+                  }
+                  <button class="btn btn-admin-ghost" type="button" [disabled]="isBusy(user.id)" (click)="requestUserAction('reminder', user.id)">Relancer</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="users-pagination">
+        <span>{{ total() }} utilisateur(s) correspondant(s)</span>
+        <div>
+          <button class="btn btn-admin-ghost" type="button" [disabled]="page() <= 1 || loading()" (click)="goToPage(page() - 1)">Précédent</button>
+          <span>Page {{ page() }} / {{ totalPages() || 1 }}</span>
+          <button class="btn btn-admin-ghost" type="button" [disabled]="page() >= totalPages() || loading()" (click)="goToPage(page() + 1)">Suivant</button>
+        </div>
+      </div>
+    </section>
+  }
+</main>
+
+@if (createModalOpen()) {
+  <div class="modal-bg users-modal-backdrop" (click)="closeCreateModal()">
+    <section class="modal-inner users-modal" role="dialog" aria-modal="true" aria-labelledby="create-user-title" (click)="$event.stopPropagation()">
+      <h2 id="create-user-title">➕ Créer un utilisateur</h2>
+      @if (createError()) { <p class="form-error" role="alert">{{ createError() }}</p> }
+      <form [formGroup]="createForm" (ngSubmit)="submitCreate()" novalidate>
+        <div class="form-grid">
+          <label>Prénom
+            <input class="form-input" formControlName="firstName" autocomplete="given-name" [class.invalid]="createFieldError('firstName')" />
+            @if (createFieldError('firstName'); as error) { <small class="field-error">{{ error }}</small> }
+          </label>
+          <label>Nom
+            <input class="form-input" formControlName="lastName" autocomplete="family-name" [class.invalid]="createFieldError('lastName')" />
+            @if (createFieldError('lastName'); as error) { <small class="field-error">{{ error }}</small> }
+          </label>
+          <label class="form-wide">E-mail
+            <input class="form-input" type="email" formControlName="email" autocomplete="email" [class.invalid]="createFieldError('email')" />
+            @if (createFieldError('email'); as error) { <small class="field-error">{{ error }}</small> }
+          </label>
+          <label>Rôle
+            <select class="form-select" formControlName="role">
+              <option value="student">Étudiant</option>
+              <option value="trainer">Formateur</option>
+              <option value="admin">Administrateur</option>
+            </select>
+            @if (createFieldError('role'); as error) { <small class="field-error">{{ error }}</small> }
+          </label>
+          <label>Statut initial
+            <select class="form-select" formControlName="status">
+              <option value="active">Actif</option>
+              <option value="inactive">Inactif</option>
+              <option value="suspended">Suspendu</option>
+              <option value="pending">En attente</option>
+            </select>
+            @if (createFieldError('status'); as error) { <small class="field-error">{{ error }}</small> }
+          </label>
+          <label class="form-wide">Mot de passe temporaire <span class="optional-label">(optionnel)</span>
+            <input class="form-input" type="password" formControlName="temporaryPassword" autocomplete="new-password" />
+            @if (createFieldError('temporaryPassword'); as error) { <small class="field-error">{{ error }}</small> }
+          </label>
+          <label class="checkbox-label form-wide">
+            <input type="checkbox" formControlName="emailWelcome" />
+            Envoyer un e-mail de bienvenue
+            @if (createFieldError('emailWelcome'); as error) { <small class="field-error">{{ error }}</small> }
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-admin-ghost" [disabled]="createSaving()" (click)="closeCreateModal()">Annuler</button>
+          <button type="submit" class="btn btn-admin-primary" [disabled]="createSaving()">
+            {{ createSaving() ? 'Création…' : 'Créer le compte' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (detailModalOpen()) {
+  <div class="modal-bg users-modal-backdrop" (click)="closeDetails()">
+    <section class="modal-inner users-modal" role="dialog" aria-modal="true" aria-labelledby="user-detail-title" (click)="$event.stopPropagation()">
+      <h2 id="user-detail-title">Détails de l’utilisateur</h2>
+      @if (detailLoading()) {
+        <div class="users-state"><span class="loading-spinner" aria-hidden="true"></span><span>Chargement…</span></div>
+      } @else if (detailError()) {
+        <p class="form-error" role="alert">{{ detailError() }}</p>
+        <div class="actions">
+          <button class="btn btn-admin-ghost" type="button" (click)="closeDetails()">Fermer</button>
+          <button class="btn btn-admin-primary" type="button" (click)="retryDetails()">Réessayer</button>
+        </div>
+      } @else if (detailUser(); as user) {
+        <dl class="user-details">
+          <div><dt>Nom</dt><dd>{{ user.name }}</dd></div>
+          <div><dt>E-mail</dt><dd>{{ user.email }}</dd></div>
+          <div><dt>Rôle</dt><dd>{{ roleLabel(user.role) }}</dd></div>
+          <div><dt>Statut</dt><dd>{{ statusLabel(user.status) }}</dd></div>
+          <div><dt>Créé le</dt><dd>{{ formatDate(user.createdAt) }}</dd></div>
+          <div><dt>Dernière activité</dt><dd>{{ formatDate(user.lastActivityAt) }}</dd></div>
+        </dl>
+        <div class="actions">
+          <button class="btn btn-admin-ghost" type="button" (click)="closeDetails()">Fermer</button>
+          <button class="btn btn-admin-primary" type="button" (click)="closeDetails(); openEdit(user)">Modifier</button>
+        </div>
+      }
+    </section>
+  </div>
+}
+
+@if (editModalOpen()) {
+  <div class="modal-bg users-modal-backdrop" (click)="closeEdit()">
+    <section class="modal-inner users-modal" role="dialog" aria-modal="true" aria-labelledby="edit-user-title" (click)="$event.stopPropagation()">
+      <h2 id="edit-user-title">Modifier l’utilisateur</h2>
+      @if (editLoading()) {
+        <div class="users-state"><span class="loading-spinner" aria-hidden="true"></span><span>Chargement…</span></div>
+      } @else if (!editingUser() && editError()) {
+        <p class="form-error" role="alert">{{ editError() }}</p>
+        <div class="actions">
+          <button class="btn btn-admin-ghost" type="button" (click)="closeEdit()">Fermer</button>
+          <button class="btn btn-admin-primary" type="button" (click)="retryEditLoad()">Réessayer</button>
+        </div>
+      } @else if (editingUser(); as user) {
+        @if (editError()) { <p class="form-error" role="alert">{{ editError() }}</p> }
+        @if (isSelf(user.id)) { <p class="self-warning">Vous ne pouvez pas désactiver votre propre compte.</p> }
+        <p class="editing-email">{{ user.email }}</p>
+        <form [formGroup]="editForm" (ngSubmit)="submitEdit()" novalidate>
+          <div class="form-grid">
+            <label>Prénom
+              <input class="form-input" formControlName="firstName" [class.invalid]="editFieldError('firstName')" />
+              @if (editFieldError('firstName'); as error) { <small class="field-error">{{ error }}</small> }
+            </label>
+            <label>Nom
+              <input class="form-input" formControlName="lastName" [class.invalid]="editFieldError('lastName')" />
+              @if (editFieldError('lastName'); as error) { <small class="field-error">{{ error }}</small> }
+            </label>
+            <label>Rôle
+              <select class="form-select" formControlName="role">
+                <option value="student">Étudiant</option>
+                <option value="trainer">Formateur</option>
+                <option value="admin">Administrateur</option>
+              </select>
+              @if (editFieldError('role'); as error) { <small class="field-error">{{ error }}</small> }
+            </label>
+            <label>Statut
+              <select class="form-select" formControlName="status">
+                <option value="active">Actif</option>
+                <option value="inactive" [disabled]="isSelf(user.id)">Inactif</option>
+                <option value="suspended" [disabled]="isSelf(user.id)">Suspendu</option>
+                <option value="pending" [disabled]="isSelf(user.id)">En attente</option>
+              </select>
+              @if (editFieldError('status'); as error) { <small class="field-error">{{ error }}</small> }
+            </label>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn btn-admin-ghost" [disabled]="editSaving()" (click)="closeEdit()">Annuler</button>
+            <button type="submit" class="btn btn-admin-primary" [disabled]="editSaving()">
+              {{ editSaving() ? 'Enregistrement…' : 'Enregistrer' }}
+            </button>
+          </div>
+        </form>
+      }
+    </section>
+  </div>
+}
+
+@if (confirmation(); as confirm) {
+  <div class="modal-bg users-modal-backdrop" (click)="cancelConfirmation()">
+    <section class="modal-inner confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" (click)="$event.stopPropagation()">
+      <h2 id="confirm-title">{{ confirm.action === 'deactivate' ? 'Confirmer la désactivation' : 'Confirmer la relance' }}</h2>
+      <p>
+        @if (confirm.action === 'deactivate') {
+          Désactiver {{ confirm.label }} ? Son accès sera révoqué.
+        } @else {
+          Envoyer un e-mail de relance à {{ confirm.label }} ?
+        }
+      </p>
+      <div class="actions">
+        <button class="btn btn-admin-ghost" type="button" [disabled]="confirmationBusy()" (click)="cancelConfirmation()">Annuler</button>
+        <button class="btn btn-admin-primary" type="button" [disabled]="confirmationBusy()" (click)="confirmRequestedAction()">
+          {{ confirmationBusy() ? 'Traitement…' : 'Confirmer' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

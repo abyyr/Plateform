@@ -1,2 +1,36 @@
-<header class="page-header"><div><h1>👤 Mon Profil</h1><p>Gérez vos informations et paramètres</p></div><button type="button" class="btn" [class.btn-primary]="editing()" [class.btn-outline]="!editing()" (click)="editing.set(!editing())">{{editing()?'✅ Enregistrer':'✏️ Modifier'}}</button></header>
-<main class="page-content"><div class="profil-layout"><aside><section class="avatar-card"><span>KB</span><h2>Karim Benzali</h2><p>Formateur Expert UX/UI Design</p><div class="badges"><b>🏆 Top Formateur</b><b>⭐ 4.8/5</b><b>🎓 Expert</b></div><div class="stats"><div><strong>128</strong><small>Étudiants</small></div><div><strong>4.8⭐</strong><small>Note</small></div><div><strong>34k€</strong><small>Revenus</small></div></div></section><section class="card info"><h2>Informations</h2><p>📧 karim.benzali@designlms.com</p><p>📱 +216 71 234 567</p><p>🌍 Tunis, Tunisie</p><p>📅 Formateur depuis janvier 2024</p></section></aside><section class="right"><article class="card"><h2>📝 Biographie & Expertise</h2>@if(editing()){<textarea class="form-input">Formateur expert en UX/UI Design avec 8+ ans d'expérience dans l'industrie.</textarea>}@else{<p>Formateur expert en UX/UI Design avec <strong>8+ ans d'expérience</strong>. Passionné par la transmission du savoir, j'accompagne les designers de demain.</p>}<h3>Domaines d'expertise</h3><div class="skills">@for(s of skills();track s){<button type="button" (click)="removeSkill(s)">{{s}} ✕</button>}</div></article><article class="card"><h2>Activité récente</h2><div class="activity">🎓 <div><strong>Nouveau cours publié</strong><small>UX/UI Design Avancé · Hier</small></div></div><div class="activity">⭐ <div><strong>Nouvel avis 5 étoiles</strong><small>Amira Mansouri · Aujourd'hui</small></div></div></article></section></div></main>
+<header class="page-header"><div><h1>👤 Mon Profil</h1><p>Gérez vos informations et paramètres</p></div>@if (editing()) {<button type="button" class="btn btn-outline" [disabled]="saving()" (click)="cancel()">Annuler</button>}<button type="button" class="btn" [class.btn-primary]="editing()" [class.btn-outline]="!editing()" [disabled]="!user() || loading() || saving()" (click)="toggleEdit()">{{editing()?(saving()?'Enregistrement…':'✅ Enregistrer'):'✏️ Modifier'}}</button></header>
+@if (loading()) {
+  <main class="state" aria-busy="true"><p>Chargement du profil…</p></main>
+} @else if (loadError()) {
+  <main class="state"><p role="alert">{{ loadError() }}</p><button type="button" class="retry" (click)="load()">Réessayer</button></main>
+} @else if (user(); as u) {
+<main class="page-content"><div class="profil-layout"><aside><section class="avatar-card">@if (u.avatarUrl) {<img [src]="u.avatarUrl" alt="Avatar" />} @else {<span>{{ initials() }}</span>}<h2>{{ u.name }}</h2>
+  <!-- TODO(api) : title, badges, note et revenus ne sont pas exposés par l'API (title refusé par PATCH /users/{id} ; stats = module analytics, étapes suivantes). -->
+  <p>Formateur Expert UX/UI Design</p><div class="badges"><b>🏆 Top Formateur</b><b>⭐ 4.8/5</b><b>🎓 Expert</b></div><div class="stats"><div><strong>128</strong><small>Étudiants</small></div><div><strong>4.8⭐</strong><small>Note</small></div><div><strong>34k€</strong><small>Revenus</small></div></div></section>
+  <section class="card info"><h2>Informations</h2>
+    @if (editing()) {
+      <div class="edit-fields">
+        <app-avatar-picker (fileChange)="pendingAvatar.set($event)" />
+        <!-- TODO(api) : POST /uploads (purpose avatar) n'existe pas ; image validée et prévisualisée mais pas encore envoyée. -->
+        @if (pendingAvatar()) { <small class="err-text">L'envoi de l'avatar sera disponible lorsque l'endpoint d'upload existera ; l'image ne sera pas enregistrée pour l'instant.</small> }
+        <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+          <label>Prénom<input formControlName="firstName" autocomplete="given-name" />@for (m of errorsFor('firstName'); track m) {<small class="err-text">{{ m }}</small>}</label>
+          <label>Nom<input formControlName="lastName" autocomplete="family-name" />@for (m of errorsFor('lastName'); track m) {<small class="err-text">{{ m }}</small>}</label>
+          <label>Email<input [value]="u.email" readonly aria-readonly="true" /></label>
+          <label>Téléphone<input formControlName="phone" autocomplete="tel" />@for (m of errorsFor('phone'); track m) {<small class="err-text">{{ m }}</small>}</label>
+          <label>Localisation<input formControlName="location" />@for (m of errorsFor('location'); track m) {<small class="err-text">{{ m }}</small>}</label>
+        </form>
+      </div>
+    } @else {
+      <p>📧 {{ u.email }}</p>@if (u.phone) {<p>📱 {{ u.phone }}</p>}@if (location()) {<p>🌍 {{ location() }}</p>}<p>📅 Formateur depuis {{ memberSince() }}</p>
+    }
+  </section></aside>
+  <section class="right">
+    @if (saved()) { <div class="notice ok" role="status">✅ Profil mis à jour.</div> }
+    @if (saveError()) { <div class="notice err" role="alert">{{ saveError() }}</div> }
+    <article class="card"><h2>📝 Biographie & Expertise</h2>@if(editing()){<textarea class="form-input" [formControl]="form.controls.bio"></textarea>@for (m of errorsFor('bio'); track m) {<small class="err-text">{{ m }}</small>}}@else{<p>{{ bio() }}</p>}<h3>Domaines d'expertise</h3><div class="skills">@for(s of skills();track s){<button type="button" [disabled]="!editing()" (click)="removeSkill(s)">{{s}}@if (editing()) { ✕}</button>}</div>
+      @if (editing()) { <div class="edit-fields"><label>Ajouter un domaine<input [value]="newSkill()" (input)="newSkill.set($any($event.target).value)" (keydown.enter)="$event.preventDefault();addSkill()" /></label><button type="button" class="btn btn-outline" (click)="addSkill()">Ajouter</button></div> }
+    </article>
+    <!-- TODO(api) : activité récente (module analytics/notifications, étapes suivantes). languages, portfolioUrl, linkedin, behance, dribbble : non acceptés par l'API. -->
+    <article class="card"><h2>Activité récente</h2><div class="activity">🎓 <div><strong>Nouveau cours publié</strong><small>UX/UI Design Avancé · Hier</small></div></div><div class="activity">⭐ <div><strong>Nouvel avis 5 étoiles</strong><small>Amira Mansouri · Aujourd'hui</small></div></div></article></section></div></main>
+}

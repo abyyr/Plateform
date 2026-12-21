@@ -1,7 +1,70 @@
-<header class="hdr"><div><h1>Ma Progression</h1><p>Votre évolution d’apprentissage</p></div><div class="tabs">@for(v of ['Semaine','Mois','Année'];track v){<button type="button" [class.active]="period()===v" (click)="setPeriod(v)">{{v}}</button>}</div></header>
+<header class="hdr">
+  <div><h1>Ma Progression</h1><p>Votre évolution d’apprentissage</p></div>
+  <div class="tabs" role="group" aria-label="Période de progression">
+    @for (option of periodOptions; track option.value) {
+      <button type="button" [class.active]="period() === option.value" (click)="setPeriod(option.value)">{{option.label}}</button>
+    }
+  </div>
+</header>
+
 <main class="page">
-  <section class="xp-banner"><div><span>NIVEAU ACTUEL</span><h2>Explorateur UX</h2><p>Continuez pour atteindre le niveau 13</p><div class="xp-progress"><i></i></div><small>2450 / 3000 XP</small></div><div class="xp-ring"><strong>68%</strong><small>vers niveau 13</small></div></section>
-  <section class="stats">@for(s of stats;track s.label){<article><span>{{s.icon}}</span><strong>{{s.value}}</strong><small>{{s.label}}</small></article>}</section>
-  <div class="two"><section class="card"><h2>Activité hebdomadaire</h2><div class="bars">@for(v of bars;track $index){<div><i [style.height.%]="v"></i><span>{{[$index+18]}}</span></div>}</div></section><section class="card"><h2>Progression des cours</h2><div class="course-progress"><b>UX/UI Design</b><div><i style="width:68%"></i></div><strong>68%</strong></div><div class="course-progress"><b>Développement Web</b><div><i style="width:42%"></i></div><strong>42%</strong></div><div class="course-progress"><b>Motion CSS</b><div><i style="width:85%"></i></div><strong>85%</strong></div></section></div>
-  <section class="card"><h2>Série d’activité</h2><div class="streak">@for(d of streak;track $index){<span [class.done]="d==='✓'||d==='🔥'" [class.miss]="d==='✗'" [class.future]="d==='·'">{{d}}</span>}</div></section>
+  @if (loading()) {
+    <p class="progress-state" aria-busy="true">Chargement de votre progression…</p>
+  } @else if (error()) {
+    <div class="progress-state error" role="alert">{{error()}} <button type="button" (click)="reload()">Réessayer</button></div>
+  } @else if (data(); as progress) {
+    <section class="xp-banner">
+      <div>
+        <span>NIVEAU ACTUEL</span>
+        <h2>Niveau {{progress.xpGoal.level}}</h2>
+        <p>Continuez pour atteindre le niveau {{progress.xpGoal.nextLevel}}</p>
+        <div class="xp-progress"><i [style.width.%]="progress.xpGoal.percent"></i></div>
+        <small>{{progress.xpGoal.xpCurrent | number}} / {{progress.xpGoal.xpNext | number}} XP · {{progress.xpGoal.xp | number}} XP au total</small>
+      </div>
+      <div class="xp-ring" [style.--goal-percent]="progress.xpGoal.percent + '%'"><strong>{{progress.xpGoal.percent}}%</strong><small>vers niveau {{progress.xpGoal.nextLevel}}</small></div>
+    </section>
+
+    <section class="stats">
+      @for (stat of stats(); track stat.label) {
+        <article><span>{{stat.icon}}</span><strong>{{stat.value}}</strong><small>{{stat.label}}</small></article>
+      }
+    </section>
+
+    <div class="two">
+      <section class="card">
+        <h2>Activité hebdomadaire</h2>
+        @if (progress.summary.weeklyActivity.length === 0) { <p class="progress-state">Aucune activité enregistrée cette semaine.</p> }
+        @else {
+          <div class="bars">
+            @for (day of progress.summary.weeklyActivity; track day.date) {
+              <div><i [style.height.%]="activityHeight(day.value)" [title]="day.value + ' activité(s)'"></i><span>{{day.date | date:'EEE'}}</span></div>
+            }
+          </div>
+        }
+      </section>
+      <section class="card">
+        <h2>Progression des cours</h2>
+        @if (progress.summary.courses.length === 0) { <p class="progress-state">Aucune progression de cours disponible.</p> }
+        @else {
+          @for (course of progress.summary.courses; track course.courseId) {
+            <div class="course-progress">
+              <b>{{course.title}}</b><div><i [style.width.%]="course.completionPercent"></i></div><strong>{{course.completionPercent}}%</strong>
+            </div>
+          }
+        }
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Série d’activité · {{progress.summary.streakDays}} jour(s) consécutif(s)</h2>
+      @if (heatmapDays().length === 0) { <p class="progress-state">Aucune donnée d’activité pour cette période.</p> }
+      @else {
+        <div class="streak">
+          @for (day of heatmapDays(); track day.date) {
+            <span [class]="'level-' + heatLevel(day.value)" [title]="day.date + ' · ' + day.value + ' activité(s)'"></span>
+          }
+        </div>
+      }
+    </section>
+  }
 </main>

@@ -1,3 +1,45 @@
-<header class="page-header admin-header"><div><h1>📚 Cours</h1><p>47 cours · 42 publiés · 5 brouillons</p></div><label class="search-bar"><input placeholder="Rechercher…"/></label><button class="icon-btn" type="button">🔔</button></header>
-<main class="page-content"><div class="grid-5">@for(s of [{i:'📚',v:'47',l:'Cours total'},{i:'✅',v:'42',l:'Publiés'},{i:'🚧',v:'5',l:'Brouillons'},{i:'⏳',v:'3',l:'En validation'},{i:'👨‍🎓',v:'4 890',l:'Inscriptions'}];track s.l){<article class="stat-card"><span class="s-ico">{{s.i}}</span><strong class="s-val">{{s.v}}</strong><small class="s-lbl">{{s.l}}</small></article>}</div><section class="card card-p"><div class="tab-bar"><button type="button" class="tab-item" [class.active]="filter()==='all'" (click)="filter.set('all')">Tous</button><button type="button" class="tab-item" [class.active]="filter()==='publie'" (click)="filter.set('publie')">Publiés</button><button type="button" class="tab-item" [class.active]="filter()==='validation'" (click)="filter.set('validation')">En validation</button><button type="button" class="tab-item" [class.active]="filter()==='brouillon'" (click)="filter.set('brouillon')">Brouillons</button></div></section>
-<section class="card"><div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>Cours</th><th>Formateur</th><th>Catégorie</th><th>Inscrits</th><th>Revenus</th><th>Note</th><th>Statut</th><th>Actions</th></tr></thead><tbody>@for(c of courses;track c.name){@if(visible(c)){<tr><td><div class="course-cell"><span>{{c.icon}}</span><strong>{{c.name}}</strong></div></td><td>{{c.trainer}}</td><td><span class="pill pill-violet">{{c.category}}</span></td><td>{{c.enrollments}}</td><td class="purple">{{c.revenue}}</td><td>{{c.score==='—'?'—':'⭐ '+c.score}}</td><td><span class="pill" [class.pill-green]="c.status==='publie'" [class.pill-orange]="c.status==='validation'||c.status==='brouillon'">{{c.status==='publie'?'✅ Publié':c.status==='validation'?'⏳ Validation':'🚧 Brouillon'}}</span></td><td><button class="btn btn-admin-ghost" type="button">👁</button></td></tr>}}</tbody></table></div></section></main>
+<header class="page-header admin-header"><div><h1>📚 Cours</h1><p>@if (counts(); as c) {{{ c.total }} cours · {{ c.published }} publiés · {{ c.draft }} brouillons · {{ c.pending }} en validation} @else {Chargement des compteurs…}</p></div><label class="search-bar"><input placeholder="Rechercher…" [value]="search()" (input)="onSearch($any($event.target).value)"/></label><button class="icon-btn" type="button">🔔</button></header>
+<main class="page-content"><div class="grid-5">
+  <!-- Compteurs : valeurs fournies par l'API (total par statut). « Inscriptions » dépend du module enrollments : TODO(api). -->
+  @for(s of [{i:'📚',v:counts()?.total,l:'Cours total'},{i:'✅',v:counts()?.published,l:'Publiés'},{i:'🚧',v:counts()?.draft,l:'Brouillons'},{i:'⏳',v:counts()?.pending,l:'En validation'},{i:'👨‍🎓',v:undefined,l:'Inscriptions'}];track s.l){<article class="stat-card"><span class="s-ico">{{s.i}}</span><strong class="s-val">{{s.v ?? '—'}}</strong><small class="s-lbl">{{s.l}}</small></article>}
+</div>
+<section class="card card-p"><div class="tab-bar">@for (t of tabs; track t.id) {<button type="button" class="tab-item" [class.active]="status()===t.id" (click)="setStatus(t.id)">{{ t.label }}</button>}</div>
+  <div class="filters">
+    <label>Catégorie<select [value]="category()" (change)="setCategory($any($event.target).value)"><option value="">Toutes</option>@for (c of categories(); track c.id) {<option [value]="c.id">{{ c.name }}</option>}</select></label>
+    <label>Formateur<select [value]="trainerId()" (change)="setTrainer($any($event.target).value)"><option value="">Tous</option>@for (t of trainers(); track t.id) {<option [value]="t.id">{{ t.name }}</option>}</select></label>
+    <label>Trier par<select [value]="sortBy()" (change)="setSort($any($event.target).value)"><option value="createdAt">Plus récents</option><option value="title">Titre</option><option value="price">Prix</option><option value="status">Statut</option></select></label>
+  </div>
+</section>
+@if (notice(); as n) { <div class="notice" [class.ok]="n.kind==='ok'" [class.err]="n.kind==='err'" [attr.role]="n.kind==='err' ? 'alert' : 'status'">{{ n.text }}</div> }
+<section class="card">
+  @if (loading()) { <p class="state" aria-busy="true">Chargement des cours…</p> }
+  @else if (error()) { <div class="state"><p role="alert">{{ error() }}</p><button type="button" class="btn btn-admin-ghost" (click)="reload()">Réessayer</button></div> }
+  @else if (items().length === 0) { <p class="state">Aucun cours ne correspond à ces filtres.</p> }
+  @else {
+  <div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>Cours</th><th>Formateur</th><th>Catégorie</th><th>Inscrits</th><th>Revenus</th><th>Note</th><th>Statut</th><th>Actions</th></tr></thead><tbody>
+    @for(c of items();track c.id){<tr>
+      <td><div class="course-cell">@if (c.coverImageUrl) {<img [src]="c.coverImageUrl" alt="" />} @else {<span>📚</span>}<strong>{{c.title}}</strong></div></td>
+      <td>{{ trainerName(c.trainerId) }}</td>
+      <td><span class="pill pill-violet">{{c.category?.name ?? '—'}}</span></td>
+      <td>{{c.studentCount}}</td>
+      <!-- TODO(api) : revenus par cours (module payments, étapes suivantes). -->
+      <td class="purple">—</td>
+      <td>{{c.rating === null ? '—' : '⭐ ' + c.rating}}</td>
+      <td><span class="pill" [class.pill-green]="c.status==='published'" [class.pill-orange]="c.status==='pending'||c.status==='draft'" [class.pill-red]="c.status==='rejected'">{{ statusLabels[c.status] }}</span></td>
+      <td class="row-actions">
+        @for (a of actions(c); track a) {
+          @switch (a) {
+            @case ('publish') { <button class="btn btn-admin-ghost" type="button" [disabled]="busyId()===c.id" (click)="publish(c)">Publier</button> }
+            @case ('reject') { <button class="btn btn-admin-ghost danger" type="button" [disabled]="busyId()===c.id" (click)="openDialog('reject', c)">Rejeter</button> }
+            @case ('unpublish') { <button class="btn btn-admin-ghost" type="button" [disabled]="busyId()===c.id" (click)="openDialog('unpublish', c)">Dépublier</button> }
+            @case ('submit') { <button class="btn btn-admin-ghost" type="button" [disabled]="busyId()===c.id" (click)="submit(c)">Soumettre</button> }
+          }
+        }
+      </td></tr>}
+  </tbody></table></div>
+  <div class="pager"><button type="button" [disabled]="page()<=1" (click)="goToPage(page()-1)">←</button><span>Page {{ page() }} / {{ totalPages() || 1 }} · {{ total() }} cours</span><button type="button" [disabled]="page()>=totalPages()" (click)="goToPage(page()+1)">→</button></div>
+  }
+</section></main>
+@if (dialog(); as d) {
+  <app-reason-dialog [heading]="d.action==='reject' ? 'Rejeter le cours' : 'Dépublier le cours'" [subject]="d.course.title" [confirmLabel]="d.action==='reject' ? 'Rejeter' : 'Dépublier'" [busy]="busyId()===d.course.id" [error]="dialogError()" (confirmed)="confirmDialog($event)" (cancelled)="dialog.set(null)" />
+}

@@ -1,5 +1,90 @@
-<header class="page-header"><div><h1>Bonjour 👋 Karim !</h1><p>Lundi 16 mars 2026 — Bonne journée !</p></div><label class="search-bar"><input placeholder="Chercher un étudiant, cours…"/></label><button class="icon-btn" type="button">🔔</button><a routerLink="/trainer/create-course" class="btn btn-primary btn-sm">＋ Nouveau cours</a></header>
-<main class="page-content"><section class="hero"><div><h2>Bienvenue sur votre espace formateur 🚀</h2><p>Vous avez <strong>128 étudiants actifs</strong> cette semaine.</p><div class="hero-badges"><span>🔴 Live à 10h00</span><span>📝 3 devoirs à corriger</span><span>💬 5 messages non lus</span><span>💰 Revenus : 2 840€</span></div><div class="hero-actions"><a routerLink="/trainer/schedule" class="btn white">▶️ Lancer le live</a><a routerLink="/trainer/my-courses" class="btn ghost">Gérer mes cours</a></div></div><div class="hero-rating"><strong>4.8</strong><span>⭐⭐⭐⭐⭐</span><small>Note moyenne globale</small></div></section>
-<section class="grid-5">@for(s of [{i:'📚',v:'4',l:'Cours publiés'},{i:'👨‍🎓',v:'128',l:'Étudiants actifs'},{i:'💰',v:'2 840€',l:'Revenus du mois'},{i:'⭐',v:'4.8',l:'Note moyenne'},{i:'📝',v:'3',l:'Devoirs à corriger'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{s.v}}</strong><small>{{s.l}}</small></article>}</section>
-<div class="alert"><span>🔴</span><div><strong>Session live dans 45 minutes — UX/UI Design Avancé</strong><small>42 étudiants · Aujourd'hui 10h00 – 12h00</small></div><a routerLink="/trainer/schedule" class="btn">Préparer →</a></div>
-<div class="trainer-layout"><section><div class="sec-hdr"><h2>📚 Mes cours actifs</h2><a routerLink="/trainer/my-courses">Gérer →</a></div><div class="activity-grid">@for(c of courses;track c.name){<article class="act-card {{c.tone}}" routerLink="/trainer/my-courses"><span class="rating">⭐ {{c.rating}}</span><strong>{{c.name}}</strong><small>{{c.students}} étudiants · {{c.completion}}% complétion</small><div class="progress"><i [style.width.%]="c.progress"></i></div></article>}</div></section><aside><section class="card"><div class="card-title">Notifications</div><div class="notif">📝 <div><strong>Amira a rendu un devoir</strong><small>Il y a 12 min</small></div></div><div class="notif">💬 <div><strong>3 nouvelles réponses</strong><small>Il y a 30 min</small></div></div></section><section class="revenue"><h3>Revenus du mois</h3><strong>2 840€</strong><small>↑ +22% vs mois précédent</small></section></aside></div></main>
+<header class="page-header">
+  <div>
+    <h1>Bonjour 👋 {{currentUser()?.firstName ?? currentUser()?.name ?? 'Formateur'}} !</h1>
+    @if (dashboard(); as data) { <p>{{data.period.from | date:'longDate'}} – {{data.period.to | date:'longDate'}}</p> }
+  </div>
+  <!-- TODO(api): la recherche globale du tableau de bord n'a pas d'endpoint dédié. -->
+  <label class="search-bar" title="La recherche globale n’est pas prise en charge par l’API"><input placeholder="Recherche indisponible" disabled /></label>
+  <button class="icon-btn" type="button" aria-label="Notifications">🔔</button>
+  <a routerLink="/trainer/create-course" class="btn btn-primary btn-sm">＋ Nouveau cours</a>
+</header>
+
+<main class="page-content">
+  @if (dashboardLoading()) {
+    <p class="dashboard-state" aria-busy="true">Chargement du tableau de bord…</p>
+  } @else if (dashboardError()) {
+    <div class="dashboard-state error" role="alert">{{dashboardError()}} <button type="button" class="btn" (click)="reloadDashboard()">Réessayer</button></div>
+  } @else if (dashboard(); as data) {
+    <section class="hero">
+      <div>
+        <h2>Bienvenue sur votre espace formateur 🚀</h2>
+        <p>Vous avez {{data.kpis.activeStudents}} étudiant(s) actif(s) sur la période.</p>
+        <div class="hero-badges">
+          <span>📝 {{data.kpis.submissionsToReview}} devoir(s) à corriger</span>
+          <span>🔔 {{data.unreadNotifications}} notification(s) non lue(s)</span>
+          <span>💰 Revenus : {{data.kpis.periodRevenue | number:'1.0-2'}} €</span>
+        </div>
+        <div class="hero-actions"><a routerLink="/trainer/schedule" class="btn white">▶️ Planning</a><a routerLink="/trainer/my-courses" class="btn ghost">Gérer mes cours</a></div>
+      </div>
+      <div class="hero-rating"><strong>{{data.kpis.averageRating | number:'1.1-2'}}</strong><span>⭐</span><small>Note moyenne</small></div>
+    </section>
+
+    <section class="grid-5">
+      <article class="stat-card"><span>📚</span><strong>{{data.kpis.publishedCourses}}</strong><small>Cours publiés</small></article>
+      <article class="stat-card"><span>👨‍🎓</span><strong>{{data.kpis.activeStudents}}</strong><small>Étudiants actifs</small></article>
+      <article class="stat-card"><span>💰</span><strong>{{data.kpis.periodRevenue | number:'1.0-2'}} €</strong><small>Revenus · {{data.period.value}}</small></article>
+      <article class="stat-card"><span>⭐</span><strong>{{data.kpis.averageRating | number:'1.1-2'}}</strong><small>Note moyenne</small></article>
+      <article class="stat-card"><span>📝</span><strong>{{data.kpis.submissionsToReview}}</strong><small>Devoirs à corriger</small></article>
+    </section>
+
+    <div class="alert session-upcoming">
+      <span>📅</span>
+      <div>
+        @if (sessionsLoading()) { <strong>Chargement de votre prochaine session…</strong> }
+        @else if (sessionsError()) { <strong role="alert">{{sessionsError()}}</strong> }
+        @else if (upcomingSession(); as session) {
+          <strong>{{session.title}} · {{typeLabel(session.type)}}</strong>
+          <small>{{session.startsAt | date:'fullDate'}} · {{session.startsAt | date:'shortTime'}}–{{session.endsAt | date:'shortTime'}} · {{statusLabel(session.status)}}</small>
+        } @else { <strong>Aucune session planifiée dans les 30 prochains jours.</strong> }
+        @if (sessionNotice(); as notice) { <small [class.session-error]="notice.kind === 'err'" [attr.role]="notice.kind === 'err' ? 'alert' : 'status'">{{notice.text}}</small> }
+      </div>
+      @if (sessionsError()) {
+        <button type="button" class="btn" (click)="reloadUpcomingSession()">Réessayer</button>
+      } @else if (upcomingSession(); as session) {
+        @if (canStart(session.status)) { <button type="button" class="btn" [disabled]="actionBusy()" (click)="startSession(session)">Lancer</button> }
+        @if (canRemind(session.status)) { <button type="button" class="btn" [disabled]="actionBusy()" (click)="remindParticipants(session)">{{actionBusy() ? 'Envoi…' : 'Rappel'}}</button> }
+        <a routerLink="/trainer/schedule" class="btn">Planning →</a>
+      } @else { <a routerLink="/trainer/schedule" class="btn">Planning →</a> }
+    </div>
+
+    <div class="trainer-layout">
+      <section>
+        <div class="sec-hdr"><h2>📚 Mes cours actifs</h2><a routerLink="/trainer/my-courses">Gérer →</a></div>
+        @if (data.activeCourses.length === 0) { <p class="dashboard-state">Aucun cours publié.</p> }
+        @else {
+          <div class="activity-grid">
+            @for (course of data.activeCourses; track course.courseId; let i = $index) {
+              <article class="act-card" [class.mint]="i % 4 === 1" [class.sky]="i % 4 === 2" [class.violet]="i % 4 === 3" routerLink="/trainer/my-courses">
+                <span class="rating">⭐ {{course.rating === null ? '—' : (course.rating | number:'1.1-2')}}</span>
+                <strong>{{course.title}}</strong>
+                <small>{{course.studentCount}} étudiants · {{course.completionPercent}}% complétion</small>
+                <div class="progress"><i [style.width.%]="course.completionPercent"></i></div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+      <aside>
+        <section class="card">
+          <div class="card-title">Notifications récentes</div>
+          @if (data.recentNotifications.length === 0) { <p class="dashboard-state">Aucune notification récente.</p> }
+          @else {
+            @for (notification of data.recentNotifications; track notification.id) {
+              <div class="notif"><span>🔔</span><div><strong>{{notification.title}}</strong><small>{{notification.message}}</small><small>{{notification.createdAt | date:'short'}}</small></div></div>
+            }
+          }
+        </section>
+      </aside>
+    </div>
+  }
+</main>

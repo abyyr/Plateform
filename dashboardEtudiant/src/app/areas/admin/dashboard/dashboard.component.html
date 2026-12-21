@@ -1,10 +1,110 @@
-<header class="page-header admin-header"><div><h1>🛡️ Tableau de bord Admin</h1><p>Vue d'ensemble de la plateforme</p></div><label class="search-bar"><input placeholder="Chercher un utilisateur, cours, ID…"/></label><button class="icon-btn" type="button">🔔</button><button class="btn btn-admin-outline" type="button">📄 Exporter</button></header>
+<header class="page-header admin-header">
+  <div><h1>🛡️ Tableau de bord Admin</h1>@if (data(); as dashboard) { <p>{{dashboard.period.from | date:'mediumDate'}} – {{dashboard.period.to | date:'mediumDate'}}</p> }</div>
+  <!-- TODO(api): la recherche globale n'est pas couverte par les endpoints du tableau de bord. -->
+  <label class="search-bar" title="La recherche globale n’est pas prise en charge par l’API"><input placeholder="Recherche indisponible" disabled/></label>
+  <button class="icon-btn" type="button" aria-label="Notifications">🔔</button>
+</header>
+
 <main class="page-content">
-  <div class="admin-alert-critical"><span>🚨</span><div><strong>2 erreurs critiques dans les logs système</strong><small>Dernière erreur il y a 14 min · DB Connection pool exhausted</small></div><a class="btn btn-admin-danger" routerLink="/admin/logs">Voir les logs →</a></div>
-  <section class="admin-kpi-grid">@for(k of kpis;track k.label){<article class="admin-kpi-card" [style.--kc]="k.color"><div class="kpi-header"><span class="kpi-ico" [style.background]="k.bg" [style.color]="k.color">{{k.icon}}</span></div><strong class="kpi-val">{{k.value}}</strong><span class="kpi-lbl">{{k.label}}</span><small [style.color]="k.color">{{k.meta}}</small></article>}</section>
-  <div class="admin-main-layout"><div class="admin-left-col">
-    <section class="card card-p"><div class="card-title">📈 Revenus mensuels 2026 <div class="admin-period-tabs"><button type="button" [class.active]="period()==='Mois'" (click)="setPeriod('Mois')">Mois</button><button type="button" [class.active]="period()==='Trimestre'" (click)="setPeriod('Trimestre')">Trimestre</button><button type="button" [class.active]="period()==='Année'" (click)="setPeriod('Année')">Année</button></div></div><div class="chart-bars">@for(v of revenue;track $index;let i=$index){<div class="chart-bar-wrap"><div class="chart-bar" [style.height.px]="v/18420*145" [style.background]="i===6?'var(--admin-grad)':'rgba(109,40,217,.20)'"></div><strong>{{revenueLabel(v)}}</strong><span>{{months[i]}}</span></div>}</div></section>
-    <section class="card"><div class="card-title card-pad">🔥 Top cours par revenus <a routerLink="/admin/courses" class="sec-link">Voir tout →</a></div><div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>Cours</th><th>Formateur</th><th>Inscrits</th><th>Revenus</th><th>Note</th><th>Statut</th></tr></thead><tbody>@for(c of topCourses;track c.name){<tr><td><div class="course-cell"><span>{{c.icon}}</span><strong>{{c.name}}</strong></div></td><td>{{c.trainer}}</td><td><strong>{{c.count}}</strong></td><td><strong class="purple">{{c.revenue}}</strong></td><td>⭐ {{c.score}}</td><td><span class="pill pill-green">✅ {{c.status}}</span></td></tr>}</tbody></table></div></section>
-  </div><aside class="admin-right-col"><section class="card card-p"><div class="card-title">⏳ En attente de validation <span class="count">20</span></div><button class="pending" type="button" (click)="open('Inscription manuelle','Houda Trabelsi — UX/UI Design')"><span>📝</span><div><strong>Inscription manuelle</strong><small>Houda Trabelsi</small></div></button><button class="pending" type="button" (click)="open('Paiement hors ligne','Bilel Saad — Figma Masterclass')"><span>💰</span><div><strong>Paiement hors ligne</strong><small>Bilel Saad · 49€</small></div></button><button class="pending" type="button" (click)="open('Cours à valider','Design System Pro')"><span>🎓</span><div><strong>Cours à valider</strong><small>Amine Nasri</small></div></button><a class="btn btn-admin-outline" routerLink="/admin/enrollments">Tout gérer →</a></section></aside></div>
+  <!-- TODO(api): les logs récents et alertes critiques restent masqués, aucun endpoint n'est disponible. -->
+  @if (loading()) {
+    <p class="dashboard-state" aria-busy="true">Chargement du tableau de bord…</p>
+  } @else if (error()) {
+    <div class="dashboard-state error" role="alert">{{error()}} <button class="btn btn-admin-outline" type="button" (click)="reload()">Réessayer</button></div>
+  } @else if (data(); as dashboard) {
+    <section class="admin-kpi-grid">
+      @for (kpi of kpis(); track kpi.label) {
+        <article class="admin-kpi-card" [style.--kc]="kpi.color">
+          <div class="kpi-header"><span class="kpi-ico" [style.background]="kpi.bg" [style.color]="kpi.color">{{kpi.icon}}</span></div>
+          <strong class="kpi-val">{{kpi.value}}</strong><span class="kpi-lbl">{{kpi.label}}</span>
+        </article>
+      }
+    </section>
+
+    <div class="admin-main-layout">
+      <div class="admin-left-col">
+        <section class="card card-p">
+          <div class="card-title">📈 Revenus · {{dashboard.period.value}}
+            <div class="admin-period-tabs">
+              @for (option of periodOptions; track option.value) {
+                <button type="button" [class.active]="period() === option.value" (click)="setPeriod(option.value)">{{option.label}}</button>
+              }
+            </div>
+          </div>
+          @if (dashboard.revenueSeries.length === 0) { <p class="dashboard-state">Aucun revenu sur cette période.</p> }
+          @else {
+            <div class="chart-bars">
+              @for (entry of dashboard.revenueSeries; track entry.period; let i = $index) {
+                <div class="chart-bar-wrap"><div class="chart-bar" [style.height.px]="revenueHeight(entry.amount)" [class.latest]="i === dashboard.revenueSeries.length - 1"></div><strong>{{revenueLabel(entry.amount)}}</strong><span>{{entry.period}}</span></div>
+              }
+            </div>
+          }
+        </section>
+
+        <section class="card">
+          <div class="card-title card-pad">🔥 Top cours par revenus <a routerLink="/admin/courses" class="sec-link">Voir tout →</a></div>
+          @if (dashboard.topCourses.length === 0) { <p class="dashboard-state">Aucun cours disponible.</p> }
+          @else {
+            <div class="table-wrap">
+              <table class="data-table admin-table">
+                <thead><tr><th>Cours</th><th>Formateur</th><th>Inscrits</th><th>Revenus</th><th>Note</th><th>Statut</th></tr></thead>
+                <tbody>
+                  @for (course of dashboard.topCourses; track course.courseId) {
+                    <tr><td><div class="course-cell"><span>📚</span><strong>{{course.title}}</strong></div></td><td>{{course.trainerName}}</td><td><strong>{{course.studentCount}}</strong></td><td><strong class="purple">{{course.revenue | number:'1.0-2'}} €</strong></td><td>{{course.rating === null ? '—' : ('⭐ ' + course.rating)}}</td><td><span class="pill pill-green">{{course.status}}</span></td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="card card-p">
+          <div class="card-title">👥 Répartition des utilisateurs par rôle</div>
+          @if (dashboard.userDistributionByRole.length === 0) { <p class="dashboard-state">Aucune répartition disponible.</p> }
+          @else {
+            <div class="role-distribution">
+              @for (role of dashboard.userDistributionByRole; track role.role) {
+                <div><div><strong>{{role.role}}</strong><span>{{role.count}} · {{role.percent}}%</span></div><i [style.width.%]="role.percent"></i></div>
+              }
+            </div>
+          }
+        </section>
+      </div>
+
+      <aside class="admin-right-col">
+        <section class="card card-p">
+          <div class="card-title">⏳ En attente de validation <span class="count">{{dashboard.kpis.pendingItems}}</span></div>
+          @if (dashboard.pendingItems.length === 0) { <p class="dashboard-state">Aucun élément en attente.</p> }
+          @else {
+            @for (item of dashboard.pendingItems; track item.id) {
+              <button class="pending" type="button" (click)="open(item)">
+                <span>{{item.type === 'enrollment' ? '📝' : item.type === 'payment' ? '💰' : '🎓'}}</span>
+                <div><strong>{{pendingLabel(item.type)}} · {{item.objectTitle}}</strong><small>{{item.userName}} · {{item.createdAt | date:'short'}}</small></div>
+              </button>
+            }
+          }
+          <a class="btn btn-admin-outline" routerLink="/admin/enrollments">Tout gérer →</a>
+        </section>
+        <section class="card card-p">
+          <div class="card-title">🆕 Derniers inscrits</div>
+          @if (dashboard.recentUsers.length === 0) { <p class="dashboard-state">Aucun nouvel utilisateur.</p> }
+          @else {
+            @for (user of dashboard.recentUsers; track user.id) {
+              <div class="recent-user"><span>👤</span><div><strong>{{user.name}}</strong><small>{{user.role}} · {{user.createdAt | date:'short'}}</small></div></div>
+            }
+          }
+        </section>
+      </aside>
+    </div>
+  }
 </main>
-@if(selected()){<div class="modal-bg" (click)="selected.set(null)"><div class="modal-inner" (click)="$event.stopPropagation()"><h3>{{selected().title}}</h3><p>{{selected().sub}}</p><button type="button" class="btn btn-admin-primary" (click)="selected.set(null)">Fermer</button></div></div>}
+
+@if (selected(); as item) {
+  <div class="modal-bg" (click)="selected.set(null)">
+    <div class="modal-inner" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <h3>{{pendingLabel(item.type)}} à traiter</h3><p>{{item.objectTitle}}</p><p>{{item.userName}} · {{item.createdAt | date:'medium'}}</p>
+      @if (item.amount !== null) { <p>Montant : {{item.amount | number:'1.0-2'}} €</p> }
+      <button type="button" class="btn btn-admin-primary" (click)="selected.set(null)">Fermer</button>
+    </div>
+  </div>
+}

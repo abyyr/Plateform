@@ -319,7 +319,7 @@ Convention : `*` obligatoire, `?` optionnel.
 ### Conversation
 
 - `id` string *
-- `participantIds` string[] *
+- `participantIds` string[] * (projection API; stockes dans `ConversationParticipant`)
 - `type` `direct | course` *
 - `courseId` string ?
 - `title` string ?
@@ -333,6 +333,7 @@ Convention : `*` obligatoire, `?` optionnel.
 - `senderId` string *
 - `content` string *
 - `attachmentUrls` string[] *
+- Les fichiers sont lies par la table `Attachment`, pas stockes comme tableau JSON.
 - `readAt` string ?
 - `createdAt` string *
 
@@ -363,7 +364,7 @@ Convention : `*` obligatoire, `?` optionnel.
 - `name` string *
 - `type` `course | private` *
 - `courseId` string ?
-- `participantIds` string[] *
+- `participantIds` string[] * (projection API; stockes dans `ForumChannelParticipant`)
 - `lastMessageAt` string ?
 
 ### ForumThread
@@ -384,6 +385,7 @@ Convention : `*` obligatoire, `?` optionnel.
 - `authorId` string *
 - `content` string *
 - `attachmentUrls` string[] *
+- Les fichiers sont lies par la table `Attachment`, pas stockes comme tableau JSON.
 - `createdAt` string *
 
 ### Session
@@ -398,6 +400,10 @@ Convention : `*` obligatoire, `?` optionnel.
 - `roomOrUrl` string *
 - `participantIds` string[] *
 - `status` `scheduled | live | completed | cancelled` *
+- Les participants sont stockes dans une table de jointure et initialises depuis les inscriptions actives/validees/terminees du cours ; le trainer peut fournir `participantIds` pour limiter la liste.
+- Les dates entrantes doivent inclure un fuseau (`Z` ou un offset ISO 8601), sont normalisees en UTC et renvoyees en ISO 8601.
+- Transitions : `scheduled -> live` via `/start`, `scheduled -> cancelled`, puis `live -> completed | cancelled` via PATCH. Les autres transitions renvoient 409.
+- `start` et `remind` enregistrent une notification pour chaque participant ciblee et la diffusent en temps reel via `notification:new` ; `start` diffuse egalement `session:started`.
 
 ### Notification
 
@@ -626,6 +632,7 @@ Toutes les URLs commencent par `/api/v1`.
 | GET | `/conversations/{id}/messages` | participants | pagination,before,after | Paginated<DirectMessage> | 401,403,404 | Student/trainer forum |
 | POST | `/conversations/{id}/messages` | participants | body content,attachmentIds? | DirectMessage | 400,401,403,413,422 | Student/trainer forum |
 | GET | `/forum/channels` | Tous authentifiés | courseId,type | Channel[] | 401,403 | Student/trainer forum |
+| POST | `/forum/channels` | trainer propriétaire du cours, admin | body name,type,courseId?,participantIds? | Channel | 403,404,422 | Trainer forum |
 | GET | `/forum/channels/{channelId}/messages` | participants | pagination,before,after | Paginated<ForumMessage> | 401,403,404 | Student/trainer forum |
 | POST | `/forum/channels/{channelId}/messages` | participants | body content,threadId?,attachmentIds? | ForumMessage | 400,401,403,413,422 | Student/trainer forum |
 | GET | `/forum/threads` | Tous selon channel | pagination,channelId,search,pinned | Paginated<ForumThread> | 401,403 | Student/trainer forum |
@@ -633,6 +640,8 @@ Toutes les URLs commencent par `/api/v1`.
 | PATCH | `/forum/threads/{id}/pin` | trainer propriétaire/admin | id | ForumThread | 403,404,409 | Trainer/student forum |
 | DELETE | `/forum/messages/{id}` | auteur, trainer channel, admin | id | 204 | 403,404 | Forum |
 | POST | `/forum/messages/{id}/attachments` | auteur | multipart file | attachment | 400,403,413,422 | Forum |
+| POST | `/attachments` | utilisateur authentifié | multipart file | attachment | 401,413,422 | Forum/DM |
+| GET | `/attachments/{id}` | propriétaire ou participant au message | id | fichier | 401,403,404 | Forum/DM |
 | POST | `/messages/{id}/read` | destinataire | id | 204 | 401,403,404 | Forum |
 | GET | `/sessions` | Tous selon scope | pagination,search,sort,type,status,dateFrom,dateTo,courseId | Paginated<Session> | 401,403 | Student/trainer/admin |
 | POST | `/sessions` | trainer propriétaire, admin | body title,courseId,type,startsAt,endsAt,roomOrUrl | Session | 400,403,404,422 | Trainer schedule |
@@ -643,6 +652,8 @@ Toutes les URLs commencent par `/api/v1`.
 | GET | `/notifications` | utilisateur courant | pagination,type,read | Paginated<Notification> | 401 | Layout/all pages |
 | PATCH | `/notifications/{id}/read` | utilisateur courant | id | Notification | 403,404 | Layout |
 | POST | `/notifications/read-all` | utilisateur courant | - | 204 | 401 | Layout |
+
+Socket.IO authentifie le handshake avec le JWT d'accès. Les rooms utilisent `user:{id}`, `forum:{channelId}` et `conversation:{id}`; `room:join` est autorisé uniquement après vérification des participants. Le serveur diffuse `message:new`, `notification:new`, `session:started`, `review:moderated` et `submission:corrected`.
 | GET | `/exports/users` | admin | query filters,format=csv|xlsx | fichier CSV/XLSX | 401,403 | Admin users |
 | GET | `/exports/payments` | admin | query filters,dateFrom,dateTo,format=csv|xlsx | fichier CSV/XLSX | 401,403 | Admin revenue |
 | GET | `/exports/logs` | admin | query filters,dateFrom,dateTo,level,format=csv|xlsx | fichier CSV/XLSX | 401,403 | Admin logs |

@@ -1,8 +1,45 @@
-<header class="hdr"><h1>Mon Profil</h1><button type="button" class="edit" (click)="editing.set(!editing())">✎ Modifier</button><button class="ibtn" type="button">🔔</button></header>
+<header class="hdr"><h1>Mon Profil</h1><button type="button" class="edit" [disabled]="!user() || loading()" (click)="editing() ? cancel() : startEdit()">✎ Modifier</button><button class="ibtn" type="button">🔔</button></header>
+@if (loading()) {
+  <main class="state" aria-busy="true"><p>Chargement du profil…</p></main>
+} @else if (loadError()) {
+  <main class="state"><p role="alert">{{ loadError() }}</p><button type="button" class="retry" (click)="load()">Réessayer</button></main>
+} @else if (user(); as u) {
 <main class="prof-layout">
-  <aside class="prof-left"><div class="avatar">AM</div><h2>Amira Mansouri</h2><p>Étudiante · Design & Développement</p><div class="rank"><span>🏆</span><div><strong>Explorateur UX</strong><small>Niveau 12</small></div><b>#8</b></div><div class="xp"><div><strong>Niveau 12</strong><span>2450 / 3000 XP</span></div><i><b></b></i></div><div class="quick"><article><span>🔥</span><strong>12</strong><small>Jours</small></article><article><span>📚</span><strong>48</strong><small>Leçons</small></article><article><span>🎯</span><strong>82%</strong><small>Réussite</small></article><article><span>🏆</span><strong>12</strong><small>Badges</small></article></div><div class="contact"><p>📧 amira.mansouri@email.com</p><p>📍 Casablanca, Maroc</p><p>📅 Membre depuis janvier 2026</p></div></aside>
-  <section class="prof-right"><div class="bio card-shell"><h2>À propos</h2><p>Étudiante passionnée par le design d’expérience et le développement web. J’aime créer des interfaces utiles, accessibles et élégantes.</p><div class="skills"><span>UX Research</span><span>UI Design</span><span>Figma</span><span>HTML/CSS</span></div></div>
-    @if(editing()){<form class="edit-card card-shell" (submit)="$event.preventDefault();save()"><h2>Modifier mes informations</h2><div class="form-grid"><label>Prénom<input value="Amira"/></label><label>Nom<input value="Mansouri"/></label><label>Email<input value="amira.mansouri@email.com"/></label><label>Téléphone<input value="+212 600 000 000"/></label><label class="full">Biographie<textarea>Étudiante passionnée par le design d’expérience et le développement web.</textarea></label></div><div class="actions"><button type="button" (click)="editing.set(false)">Annuler</button><button type="submit" class="primary">Enregistrer</button></div></form>}
+  <aside class="prof-left">
+    @if (u.avatarUrl) { <img class="avatar" [src]="u.avatarUrl" alt="Avatar" /> } @else { <div class="avatar">{{ initials() }}</div> }
+    <h2>{{ u.name }}</h2><p>Étudiant</p>
+    <!-- Niveau, XP, xpCurrent/xpNext et pourcentage : GET /dashboard/student (xpGoal). Badges : GET /students/me/badges.
+         TODO(api) : titre de rang et classement absents de l'API ; jours, leçons et réussite relèvent de l'étape « dashboards ». -->
+    <div class="rank"><span>🏆</span><div><strong>{{ xpGoal() ? 'Niveau ' + xpGoal()!.level : '—' }}</strong><small>{{ xpGoal() ? xpGoal()!.xp + ' XP au total' : '' }}</small></div></div>
+    <div class="xp"><div><strong>{{ xpGoal() ? 'Niveau ' + xpGoal()!.level : '—' }}</strong><span>@if (xpGoal(); as g) { {{ g.xpCurrent }} / {{ g.xpNext }} XP }</span></div><i><b [style.width.%]="xpGoal()?.percent ?? 0"></b></i></div>
+    <div class="quick"><article><span>🔥</span><strong>12</strong><small>Jours</small></article><article><span>📚</span><strong>48</strong><small>Leçons</small></article><article><span>🎯</span><strong>82%</strong><small>Réussite</small></article><article><span>🏆</span><strong>{{ badgeCount() ?? '—' }}</strong><small>Badges</small></article></div>
+    <div class="contact"><p>📧 {{ u.email }}</p>@if (u.phone) {<p>📱 {{ u.phone }}</p>}@if (location()) {<p>📍 {{ location() }}</p>}<p>📅 Membre depuis {{ memberSince() }}</p></div>
+  </aside>
+  <section class="prof-right">
+    @if (saved()) { <div class="notice ok" role="status">✅ Profil mis à jour.</div> }
+    <div class="bio card-shell"><h2>À propos</h2><p>{{ bio() }}</p><div class="skills">@for (s of skills(); track s) {<span>{{ s }}</span>}</div></div>
+    @if (editing()) {
+      <form class="edit-card card-shell" [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <h2>Modifier mes informations</h2>
+        @if (saveError()) { <div class="notice err" role="alert">{{ saveError() }}</div> }
+        <div class="form-grid">
+          <label class="full">Photo de profil<app-avatar-picker (fileChange)="pendingAvatar.set($event)" />
+            <!-- TODO(api) : POST /uploads (purpose avatar) n'existe pas ; l'image est validée et prévisualisée mais pas encore envoyée. -->
+            @if (pendingAvatar()) { <small class="err-text">L'envoi de l'avatar sera disponible lorsque l'endpoint d'upload existera ; l'image ne sera pas enregistrée pour l'instant.</small> }
+          </label>
+          <label>Prénom<input formControlName="firstName" autocomplete="given-name" />@for (m of errorsFor('firstName'); track m) {<small class="err-text">{{ m }}</small>}</label>
+          <label>Nom<input formControlName="lastName" autocomplete="family-name" />@for (m of errorsFor('lastName'); track m) {<small class="err-text">{{ m }}</small>}</label>
+          <label>Email<input [value]="u.email" readonly aria-readonly="true" /><small>L'adresse e-mail ne peut pas être modifiée ici.</small></label>
+          <label>Téléphone<input formControlName="phone" autocomplete="tel" />@for (m of errorsFor('phone'); track m) {<small class="err-text">{{ m }}</small>}</label>
+          <label>Localisation<input formControlName="location" />@for (m of errorsFor('location'); track m) {<small class="err-text">{{ m }}</small>}</label>
+          <label>Compétences (séparées par des virgules)<input formControlName="skills" />@for (m of errorsFor('skills'); track m) {<small class="err-text">{{ m }}</small>}</label>
+          <label class="full">Biographie<textarea formControlName="bio"></textarea>@for (m of errorsFor('bio'); track m) {<small class="err-text">{{ m }}</small>}</label>
+        </div>
+        <div class="actions"><button type="button" (click)="cancel()" [disabled]="saving()">Annuler</button><button type="submit" class="primary" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
+      </form>
+    }
+    <!-- TODO(api) : historique des cours (module enrollments/progress, étapes suivantes). -->
     <section class="card-shell history"><h2>Historique des cours</h2><article><span>🎨</span><div><h3>UX/UI Design Fondamentaux</h3><p>17/25 leçons</p></div><strong>68%</strong></article><article><span>💻</span><div><h3>Développement Web Moderne</h3><p>10/24 leçons</p></div><strong>42%</strong></article></section>
   </section>
 </main>
+}

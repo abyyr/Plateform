@@ -1,35 +1,60 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
-import { environment } from '../../../environments/environment';
-import { Paginated, PaginationQuery } from '../../core/models/api.model';
-import { User, UserStatus } from '../../core/models/user.model';
+import { Observable } from 'rxjs';
+import { Paginated, PaginationQuery } from '../models/api.model';
+import { AdminUserCreateRequest, AdminUserUpdateRequest, Role, User, UserStatus } from '../models/user.model';
+import { ApiClient } from '../../core/http/api-client';
+import { ChangePasswordRequest, OwnerProfileUpdate } from '../models/user.model';
 
 @Injectable({ providedIn: 'root' })
 export class UsersApi {
-  private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiBaseUrl}/users`;
+  private readonly api = inject(ApiClient);
 
-  list(query: PaginationQuery & { role?: string; status?: UserStatus } = {}): Observable<Paginated<User>> {
-    if (environment.useMock) return of({ items: [], total: 0, page: 1, pageSize: 20, totalPages: 0 });
-    return this.http.get<Paginated<User>>(this.baseUrl, { params: this.params(query) });
+  /** GET /users/{id} (propriétaire ou admin). Ne renvoie PAS bio/location/skills (voir compte rendu). */
+  fetchProfile(id: string): Observable<User> {
+    return this.api.get<User>(`/users/${id}`);
   }
-  getById(id: string): Observable<User> { return environment.useMock ? of(this.mockUser(id)) : this.http.get<User>(`${this.baseUrl}/${id}`); }
-  create(body: Partial<User> & { password?: string; sendWelcomeEmail?: boolean }): Observable<User> { return environment.useMock ? of(this.mockUser(body.id ?? 'new')) : this.http.post<User>(this.baseUrl, body); }
-  update(id: string, body: Partial<User>): Observable<User> { return environment.useMock ? of(this.mockUser(id)) : this.http.patch<User>(`${this.baseUrl}/${id}`, body); }
-  updateStatus(id: string, status: UserStatus): Observable<User> { return environment.useMock ? of(this.mockUser(id)) : this.http.patch<User>(`${this.baseUrl}/${id}/status`, { status }); }
-  activate(id: string): Observable<User> { return environment.useMock ? of(this.mockUser(id)) : this.http.post<User>(`${this.baseUrl}/${id}/activate`, {}); }
-  deactivate(id: string): Observable<User> { return environment.useMock ? of(this.mockUser(id)) : this.http.post<User>(`${this.baseUrl}/${id}/deactivate`, {}); }
-  remind(id: string): Observable<void> { return environment.useMock ? of(undefined) : this.http.post<void>(`${this.baseUrl}/${id}/reminder`, {}); }
-  contactAll(courseId: string, message: string): Observable<void> { return environment.useMock ? of(undefined) : this.http.post<void>(`${environment.apiBaseUrl}/users/contact-all`, { courseId, message }); }
-  export(format: 'csv' | 'xlsx', query: PaginationQuery = {}): Observable<Blob> { return environment.useMock ? of(new Blob()) : this.http.get(`${environment.apiBaseUrl}/exports/users`, { params: this.params({ ...query, format }), responseType: 'blob' }); }
+  /** PATCH /users/{id} : seuls les champs de la liste blanche du propriétaire. */
+  updateProfile(id: string, body: OwnerProfileUpdate): Observable<User> {
+    return this.api.patch<User>(`/users/${id}`, body);
+  }
+  /** PATCH /users/me/password. Le backend renvoie 401 si l'ancien mot de passe est faux. */
+  changePassword(body: ChangePasswordRequest): Observable<void> {
+    return this.api.patch<void>('/users/me/password', body, { keepSessionOn401: true });
+  }
 
-  private params(query: object): HttpParams {
-    let params = new HttpParams();
-    Object.entries(query).forEach(([key, value]) => { if (value !== undefined && value !== null) params = params.set(key, String(value)); });
-    return params;
+  list(query: PaginationQuery & { role?: Role; status?: UserStatus } = {}): Observable<Paginated<User>> {
+    // GET /users : admin uniquement (pageSize max 100).
+    return this.api.list<User>('/users', { ...query });
   }
-  private mockUser(id: string): User {
-    return { id, name: 'Utilisateur', firstName: 'Utilisateur', lastName: 'Simulé', email: 'user@example.com', role: 'student', status: 'active', createdAt: '2026-03-01T00:00:00Z' };
+  getById(id: string): Observable<User> {
+    return this.api.get<User>(`/users/${id}`);
+  }
+
+  create(body: AdminUserCreateRequest): Observable<User> {
+    return this.api.post<User>('/users', body);
+  }
+
+  update(id: string, body: AdminUserUpdateRequest): Observable<User> {
+    return this.api.patch<User>(`/users/${id}`, body);
+  }
+
+  updateStatus(id: string, status: UserStatus): Observable<User> {
+    return this.api.patch<User>(`/users/${id}/status`, { status });
+  }
+
+  activate(id: string): Observable<void> {
+    return this.api.post<void>(`/users/${id}/activate`);
+  }
+
+  deactivate(id: string): Observable<void> {
+    return this.api.post<void>(`/users/${id}/deactivate`);
+  }
+
+  remind(id: string): Observable<void> {
+    return this.api.post<void>(`/users/${id}/reminder`);
+  }
+
+  contactAll(courseId: string, message: string): Observable<void> {
+    return this.api.post<void>('/users/contact-all', { courseId, message });
   }
 }
