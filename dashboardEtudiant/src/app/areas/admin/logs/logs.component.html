@@ -1,2 +1,98 @@
-<header class="page-header admin-header"><div><h1>🔍 Logs Système</h1><p>2 erreurs critiques · 7 warnings · 99.8% uptime</p></div><label class="search-bar"><input placeholder="Rechercher…"/></label><button class="icon-btn" type="button">🔔</button></header>
-<main class="page-content"><div class="grid-4">@for(s of [{i:'🔴',v:'2',l:'Erreurs critiques'},{i:'🟡',v:'7',l:'Warnings'},{i:'🔵',v:'142',l:'Logs info'},{i:'🖥️',v:'99.8%',l:'Uptime'}];track s.l){<article class="stat-card"><span>{{s.i}}</span><strong>{{s.v}}</strong><small>{{s.l}}</small></article>}</div><section class="critical"><span>🚨</span><div><strong>2 erreurs critiques non résolues</strong><small>DB Connection pool exhausted · Upload Service limit</small></div><button type="button" class="btn btn-admin-danger">Résoudre maintenant</button></section><section class="card"><div class="toolbar card-pad"><strong>Journaux système</strong><div class="log-tabs"><button type="button" [class.active]="filter()==='all'" (click)="filter.set('all')">Tous</button><button type="button" [class.active]="filter()==='error'" (click)="filter.set('error')">Erreurs</button><button type="button" [class.active]="filter()==='warn'" (click)="filter.set('warn')">Warnings</button><button type="button" [class.active]="filter()==='info'" (click)="filter.set('info')">Info</button></div></div><div class="table-wrap"><table class="data-table admin-table"><thead><tr><th>Horodatage</th><th>Niveau</th><th>Source</th><th>Message</th><th>Action</th></tr></thead><tbody>@for(l of logs;track l.message){@if(visible(l)){<tr [class.log-error]="l.type==='error'" [class.log-warn]="l.type==='warn'" [class.log-info]="l.type==='info'"><td>17/03 14:22</td><td><span class="log-badge" [class.error]="l.type==='error'" [class.warn]="l.type==='warn'" [class.info]="l.type==='info'">{{l.level}}</span></td><td>{{l.source}}</td><td>{{l.message}}</td><td><button type="button" class="btn" [class.btn-admin-danger]="l.type==='error'" [class.btn-admin-ghost]="l.type!=='error'">Analyser</button></td></tr>}}</tbody></table></div></section></main>
+<header class="page-header admin-header">
+  <div>
+    <h1>🔍 Logs Système</h1>
+    <p>2 erreurs critiques · 7 warnings · 99.8% uptime</p>
+  </div>
+  <label class="search-bar"><input placeholder="Rechercher…" /></label
+  ><button class="icon-btn" type="button">🔔</button>
+</header>
+<main class="page-content">
+  <div class="grid-4">
+    @for (
+      s of [
+        { i: '🔴', v: '2', l: 'Erreurs critiques' },
+        { i: '🟡', v: '7', l: 'Warnings' },
+        { i: '🔵', v: '142', l: 'Logs info' },
+        { i: '🖥️', v: '99.8%', l: 'Uptime' },
+      ];
+      track s.l
+    ) {
+      <article class="stat-card">
+        <span>{{ s.i }}</span
+        ><strong>{{ s.v }}</strong
+        ><small>{{ s.l }}</small>
+      </article>
+    }
+  </div>
+  <section class="critical">
+    <span>🚨</span>
+    <div>
+      <strong>2 erreurs critiques non résolues</strong
+      ><small>DB Connection pool exhausted · Upload Service limit</small>
+    </div>
+    <button type="button" class="btn btn-admin-danger">Résoudre maintenant</button>
+  </section>
+  <section class="card">
+    <div class="toolbar card-pad">
+      <strong>Journaux système</strong>
+      <div class="log-tabs">
+        <button type="button" [class.active]="filter() === 'all'" (click)="filter.set('all')">
+          Tous</button
+        ><button type="button" [class.active]="filter() === 'error'" (click)="filter.set('error')">
+          Erreurs</button
+        ><button type="button" [class.active]="filter() === 'warn'" (click)="filter.set('warn')">
+          Warnings</button
+        ><button type="button" [class.active]="filter() === 'info'" (click)="filter.set('info')">
+          Info
+        </button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table admin-table">
+        <thead>
+          <tr>
+            <th>Horodatage</th>
+            <th>Niveau</th>
+            <th>Source</th>
+            <th>Message</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (l of logs; track l.message) {
+            @if (visible(l)) {
+              <tr
+                [class.log-error]="l.type === 'error'"
+                [class.log-warn]="l.type === 'warn'"
+                [class.log-info]="l.type === 'info'"
+              >
+                <td>17/03 14:22</td>
+                <td>
+                  <span
+                    class="log-badge"
+                    [class.error]="l.type === 'error'"
+                    [class.warn]="l.type === 'warn'"
+                    [class.info]="l.type === 'info'"
+                    >{{ l.level }}</span
+                  >
+                </td>
+                <td>{{ l.source }}</td>
+                <td>{{ l.message }}</td>
+                <td>
+                  <button
+                    type="button"
+                    class="btn"
+                    [class.btn-admin-danger]="l.type === 'error'"
+                    [class.btn-admin-ghost]="l.type !== 'error'"
+                  >
+                    Analyser
+                  </button>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
